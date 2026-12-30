@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#080807">
+  <title>پنل مدیریت | ILNOIZ /CUT</title>
+  <link rel="icon" type="image/png" sizes="512x512" href="./images/ilnoiz-favicon.png">
+  <link rel="apple-touch-icon" href="./images/ilnoiz-favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin.css">
+  <script type="module" src="./js/admin.js"></script>
+</head>
+<body>
+  <div class="admin-login" id="login-view">
+    <a class="brand" href="./index.html"><span class="brand-mark"><img class="brand-logo" src="./images/ilnoiz-logo.png" alt=""></span><span class="brand-name">ILNOIZ /CUT<small>ADMINISTRATION</small></span></a>
+    <section class="admin-card login-card"><p class="eyebrow">PRIVATE ACCESS</p><h1>ورود به <em>پنل مدیریت</em></h1>
+      <form id="login-form"><label for="login-email">ایمیل مدیریت</label><input id="login-email" name="email" type="email" autocomplete="username" required>
+        <label for="login-password">رمز عبور</label><input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        <p class="admin-message" aria-live="polite"></p><button class="button button-gold button-full" type="submit">ورود امن به پنل</button>
+      </form><a class="back-link" href="./index.html">← بازگشت به وب‌سایت</a>
+    </section>
+  </div>
+  <div class="admin-app" id="admin-view" hidden>
+    <aside class="admin-sidebar">
+      <a class="brand" href="./index.html"><span class="brand-mark"><img class="brand-logo" src="./images/ilnoiz-logo.png" alt=""></span><span class="brand-name">ILNOIZ /CUT<small>ADMIN CONSOLE</small></span></a>
+      <p class="sidebar-label">مدیریت کسب‌وکار</p>
+      <nav class="admin-nav" aria-label="ناوبری مدیریت">
+        <button class="is-active" data-page="overview">◈ <span>نمای کلی</span></button>
+        <button data-page="appointments">◷ <span>نوبت‌ها</span><b id="pending-count"></b></button>
+        <button data-page="orders">▣ <span>سفارش‌های فروشگاه</span></button>
+        <button data-page="services">✂ <span>خدمات و قیمت‌ها</span></button>
+        <button data-page="products">◇ <span>محصولات فروشگاه</span></button>
+        <button data-page="portfolio">▧ <span>نمونه‌کارها</span></button>
+        <button data-page="reviews">☆ <span>نظرات مشتریان</span></button>
+        <button data-page="settings">⚙ <span>تنظیمات و ساعت کاری</span></button>
+      </nav>
+      <div class="sidebar-footer"><a href="./index.html">مشاهده وب‌سایت ↗</a><button type="button" id="logout-button">خروج امن</button></div>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-topbar"><div><p class="eyebrow">ILNOIZ /CUT / ADMINISTRATION</p><h1 id="page-title">نمای کلی</h1></div><button id="refresh-button" class="button button-outline" type="button">به‌روزرسانی ↻</button></header>
+      <p class="admin-message global-message" id="global-message" aria-live="polite"></p>
+
+      <section class="admin-page is-visible" id="page-overview">
+        <div class="stats-grid">
+          <article class="stat-card"><span>کل نوبت‌های ثبت‌شده</span><strong id="stat-appointments">—</strong><small>مجموع سوابق نوبت</small></article>
+          <article class="stat-card"><span>در انتظار بررسی</span><strong id="stat-pending">—</strong><small>نیازمند پیگیری</small></article>
+          <article class="stat-card"><span>درآمد تخمینی</span><strong id="stat-revenue">—</strong><small>نوبت‌های تاییدشده و تکمیل‌شده</small></article>
+          <article class="stat-card"><span>وضعیت امروز</span><strong id="stat-status">—</strong><small id="stat-hours">ساعت کاری</small></article>
+        </div>
+        <div class="admin-card"><div class="card-heading"><div><p class="eyebrow">LATEST BOOKINGS</p><h2>آخرین نوبت‌ها</h2></div><button class="text-link" data-goto="appointments" type="button">همه نوبت‌ها ←</button></div><div id="recent-appointments"></div></div>
+      </section>
+
+      <section class="admin-page" id="page-appointments"><div class="admin-card"><div class="card-heading"><div><p class="eyebrow">BOOKING MANAGEMENT</p><h2>مدیریت نوبت‌ها</h2></div></div><div id="appointments-list"></div></div></section>
+      <section class="admin-page" id="page-orders"><div class="admin-card"><div class="card-heading"><div><p class="eyebrow">STORE ORDERS</p><h2>مدیریت سفارش‌های فروشگاه</h2></div></div><div id="orders-list"></div></div></section>
+
+      <section class="admin-page" id="page-services">
+        <div class="admin-card"><p class="eyebrow">SERVICE MENU</p><h2 id="service-form-title">افزودن خدمت</h2>
+          <form id="service-form" class="editor-form"><input type="hidden" name="id"><label>نام خدمت<input name="name" maxlength="100" required></label>
+            <label>شرح کوتاه<textarea name="description" rows="2" maxlength="500"></textarea></label>
+            <div class="form-pair"><label>مدت (دقیقه)<input name="duration" type="number" min="15" max="360" step="5" required></label><label>قیمت (تومان)<input name="price" type="number" min="0" step="1000" required></label></div>
+            <div class="form-actions"><button class="button button-gold" type="submit">ذخیره خدمت</button><button class="button button-outline cancel-edit" type="button" hidden>انصراف</button></div><p class="admin-message"></p>
+          </form>
+        </div>
+        <div class="admin-card"><div class="card-heading"><div><p class="eyebrow">CURRENT MENU</p><h2>فهرست خدمات</h2></div></div><div id="services-list"></div></div>
+      </section>
+
+      <section class="admin-page" id="page-products">
+        <div class="admin-card"><p class="eyebrow">PRODUCT CATALOG</p><h2 id="product-form-title">افزودن محصول</h2>
+          <form id="product-form" class="editor-form"><input type="hidden" name="id"><label>نام محصول<input name="name" maxlength="120" required></label>
+            <label>شرح<textarea name="description" rows="2" maxlength="500"></textarea></label><label>نشانی تصویر (اختیاری)<input name="image" type="url" maxlength="500"></label>
+            <div class="form-pair"><label>قیمت (تومان)<input name="price" type="number" min="0" step="1000" required></label><label>موجودی<input name="stock" type="number" min="0" step="1" required></label></div>
+            <div class="form-actions"><button class="button button-gold" type="submit">ذخیره محصول</button><button class="button button-outline cancel-edit" type="button" hidden>انصراف</button></div><p class="admin-message"></p>
+          </form>
+        </div>
+        <div class="admin-card"><div class="card-heading"><div><p class="eyebrow">INVENTORY</p><h2>فهرست محصولات</h2></div></div><div id="products-list"></div></div>
+      </section>
+
+      <section class="admin-page" id="page-portfolio">
+        <div class="admin-card"><p class="eyebrow">VISUAL PORTFOLIO</p><h2 id="portfolio-form-title">افزودن نمونه‌کار</h2>
+          <form id="portfolio-form" class="editor-form"><input type="hidden" name="id"><label>عنوان<input name="title" maxlength="120" required></label>
+            <label>دسته‌بندی<select name="category"><option value="hair">کوتاهی مو</option><option value="beard">اصلاح ریش</option><option value="style">استایل خاص</option></select></label>
+            <label>آدرس تصویر یا بارگذاری فایل<input name="image" type="url" placeholder="https://…" maxlength="500"></label>
+            <label class="file-label">بارگذاری تصویر JPG، PNG یا WebP (حداکثر ۸ مگابایت)<input name="upload" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            <div class="form-actions"><button class="button button-gold" type="submit">ذخیره نمونه‌کار</button><button class="button button-outline cancel-edit" type="button" hidden>انصراف</button></div><p class="admin-message"></p>
+          </form>
+        </div>
+        <div class="admin-card"><div class="card-heading"><div><p class="eyebrow">GALLERY</p><h2>نمونه‌کارهای ثبت‌شده</h2></div></div><div id="portfolio-list"></div></div>
+      </section>
+
+      <section class="admin-page" id="page-reviews"><div class="admin-card"><div class="card-heading"><div><p class="eyebrow">CUSTOMER VOICES</p><h2>مدیریت نظرات</h2></div></div><div id="reviews-list"></div></div></section>
+
+      <section class="admin-page" id="page-settings">
+        <div class="admin-card"><p class="eyebrow">YOUR SHOP, YOUR HOURS</p><h2>اطلاعات و ساعت کاری</h2><p class="settings-intro">برای فعال شدن رزرو آنلاین، ساعت کاری و منطقه زمانی را تنظیم کنید. موارد خالی به معنی تعطیلی آن روز است.</p>
+          <form id="settings-form" class="editor-form">
+            <div class="form-pair"><label>نام کسب‌وکار<input name="name" maxlength="100" required></label><label>تلفن تماس<input name="phone" maxlength="40"></label></div>
+            <label>نشانی<input name="address" maxlength="300"></label>
+            <div class="form-pair"><label>اینستاگرام (نشانی کامل)<input name="instagram" type="url" maxlength="160"></label><label>تلگرام (نشانی کامل)<input name="telegram" type="url" maxlength="160"></label></div>
+            <div class="form-pair"><label>یوتیوب (نشانی کامل)<input name="youtube" type="url" maxlength="160"></label><label>نشانی نقشه<input name="mapUrl" type="url" maxlength="500"></label></div>
+            <div class="form-pair"><label>منطقه زمانی (IANA)<input name="timezone" value="Asia/Tehran" maxlength="80" required></label>
+              <label>وضعیت دستی فروشگاه<select name="manualStatus"><option value="auto">خودکار بر اساس ساعت کاری</option><option value="open">همیشه باز (دستی)</option><option value="closed">تعطیل (دستی)</option></select></label></div>
+            <h3 class="hours-heading">برنامه‌ی هفتگی</h3><p class="settings-intro">دو بازه‌ی روزانه قابل تنظیم است؛ ساعت‌های پیش‌فرض ۸ تا ۱۳ و ۱۶ تا ۲۰ هستند و جمعه تعطیل است.</p><div class="hours-grid" id="hours-grid"></div>
+            <label>تعطیلی‌های ویژه <small>هر خط: تاریخ به شکل YYYY-MM-DD، سپس | و توضیح دلخواه</small><textarea name="holidays" rows="4" placeholder="2026-03-21 | تعطیلات نوروز"></textarea></label>
+            <div class="form-actions"><button class="button button-gold" type="submit">ذخیره تنظیمات</button></div><p class="admin-message"></p>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="admin-toast" role="status" aria-live="polite"></div>
+</body>
+</html>
