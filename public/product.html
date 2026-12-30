@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f3f3">
+  <meta name="description" content="جزئیات محصولات منتخب ILNOIZ /CUT">
+  <title>محصول | ILNOIZ /CUT</title>
+  <link rel="icon" type="image/png" sizes="512x512" href="./images/ilnoiz-favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/product.js"></script>
+</head>
+<body class="product-page">
+  <div class="page-noise" aria-hidden="true"></div>
+  <header class="product-page-header">
+    <a class="brand" href="./index.html#top" aria-label="ILNOIZ /CUT، صفحه اصلی">
+      <span class="brand-mark"><img class="brand-logo" src="./images/ilnoiz-logo.png" alt=""></span>
+      <span class="brand-name">ILNOIZ /CUT<small>THE BARBER EDIT</small></span>
+    </a>
+    <nav aria-label="ناوبری محصول">
+      <a class="product-back-link" href="./index.html#products">← بازگشت به فروشگاه</a>
+      <a class="product-cart-link" href="./index.html?openCart=1#products"><span aria-hidden="true">▱</span> سبد خرید</a>
+    </nav>
+  </header>
+  <main class="product-page-main">
+    <div class="product-breadcrumb"><a href="./index.html#products">فروشگاه</a><span>/</span><span id="product-breadcrumb-name">محصول منتخب</span></div>
+    <section class="product-detail-card" id="product-detail" aria-live="polite">
+      <div class="product-detail-visual">
+        <div class="product-detail-glow" aria-hidden="true"></div>
+        <img id="product-image" alt="" fetchpriority="high">
+        <span class="product-detail-stamp">ILNOIZ <i>/</i> CUT<br><small>SELECTED ESSENTIALS</small></span>
+        <span class="product-detail-stock" id="product-stock"></span>
+      </div>
+      <div class="product-detail-copy">
+        <p class="eyebrow">THE ILNOIZ /CUT EDIT</p>
+        <span class="product-detail-kicker">BARBER-GRADE ESSENTIAL</span>
+        <h1 id="product-name">در حال بارگذاری محصول…</h1>
+        <p class="product-detail-description" id="product-description"></p>
+        <div class="product-detail-price-row">
+          <span>قیمت</span>
+          <strong id="product-price"></strong>
+        </div>
+        <div class="product-detail-meta">
+          <span><i>01</i> انتخاب حرفه‌ای</span>
+          <span><i>02</i> مناسب روتین آراستگی</span>
+        </div>
+        <p class="product-detail-note" id="product-note"></p>
+        <button class="button button-gold product-detail-add" id="product-add" type="button" disabled>
+          <span>در حال بررسی موجودی…</span><b aria-hidden="true">+</b>
+        </button>
+        <a class="product-detail-continue" href="./index.html#products">ادامه‌ی گشت‌وگذار در فروشگاه <span>↙</span></a>
+      </div>
+    </section>
+    <p class="product-not-found" id="product-not-found" hidden>این محصول پیدا نشد یا دیگر در فروشگاه فعال نیست. <a href="./index.html#products">بازگشت به فروشگاه</a></p>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
