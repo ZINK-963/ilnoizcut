@@ -107,7 +107,7 @@ function renderProducts(products, reset = true) {
   shopData = { ...(shopData || {}), products: productCatalog };
   const visibleProducts = productCatalog.slice(0, visibleProductCount);
   $('#product-grid').innerHTML = visibleProducts.length ? visibleProducts.map((product) => `
-    <article class="product-card">
+    <article class="product-card" data-product-id="${escapeHtml(product._id)}">
       <a class="product-card-main" href="./product.html?id=${encodeURIComponent(product._id)}" aria-label="جزئیات ${escapeHtml(product.name)}">
         <div class="product-visual">${product.image ? `<img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" loading="lazy">` : ''}
           <span class="product-stock ${product.stock > 0 ? '' : 'is-unavailable'}">${product.stock > 0 ? 'موجود' : product.price > 0 ? 'ناموجود' : 'به‌زودی'}</span>
@@ -335,11 +335,11 @@ function renderAccount() {
   if (authenticated) {
     $('#account-user-name').textContent = customerAccount.name;
     $('#account-user-phone').textContent = customerAccount.phone;
-    $('[data-account-open]').textContent = 'حساب من';
+    $('.account-label', $('[data-account-open]')).textContent = 'حساب من';
     $('#checkout-name').value = customerAccount.name;
     $('#checkout-phone').value = customerAccount.phone;
   } else {
-    $('[data-account-open]').textContent = 'حساب کاربری';
+    $('.account-label', $('[data-account-open]')).textContent = 'حساب کاربری';
   }
 }
 
@@ -471,7 +471,18 @@ function bindEvents() {
 
   $('#product-grid').addEventListener('click', (event) => {
     const button = event.target.closest('[data-add-product]');
-    if (!button) return;
+    if (!button) {
+      const card = event.target.closest('.product-card');
+      if (card && !event.target.closest('a')) {
+        location.assign(`./product.html?id=${encodeURIComponent(card.dataset.productId)}`);
+      }
+      return;
+    }
+    if (button.disabled) {
+      const card = button.closest('.product-card');
+      location.assign(`./product.html?id=${encodeURIComponent(card.dataset.productId)}`);
+      return;
+    }
     const product = shopData.products.find((item) => item._id === button.dataset.addProduct);
     if (!product || product.stock < 1) return;
     const cart = readCart();
@@ -662,6 +673,13 @@ function enableReveal() {
   });
 }
 
+function openRequestedCart() {
+  if (new URLSearchParams(location.search).get('openCart') !== '1' || $('#welcome-screen')) return;
+  renderCart();
+  openModal('cart-modal');
+  history.replaceState(null, '', `${location.pathname}#products`);
+}
+
 async function initialize() {
   const welcome = $('#welcome-screen');
   document.body.classList.add('welcome-active');
@@ -678,6 +696,7 @@ async function initialize() {
     const finishWelcome = () => {
       welcome.remove();
       document.body.classList.remove('welcome-active');
+      openRequestedCart();
     };
     welcome.addEventListener('animationend', finishWelcome, { once: true });
     setTimeout(finishWelcome, 900);
@@ -707,6 +726,7 @@ async function initialize() {
     toast(error.message);
     showPublicLoadFailure();
   }
+  openRequestedCart();
   enableReveal();
 }
 
