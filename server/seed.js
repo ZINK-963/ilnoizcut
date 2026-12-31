@@ -1,7 +1,5 @@
 import bcrypt from 'bcryptjs';
 import { Admin, PortfolioItem, Product, Review, Service, Setting } from './models.js';
-import { DEFAULT_HOURS } from './shop-hours.js';
-import { demoProducts, demoReviews } from '../public/js/demo-content.js';
 
 export const serviceSeed = [
   ['اصلاح سر', 'اصلاح دقیق متناسب با فرم چهره و سلیقه شما.', 45, 500000],
@@ -30,9 +28,11 @@ const legacyServiceNames = [
 
 const retiredServiceNames = ['اصلاح صورت', 'رنگ و مش', 'ماساژ سر و صورت'];
 const serviceCatalogMigrationKey = 'service-catalog-v3';
-const legacyProductNames = [
-  'واکس مو', 'محصول حالت‌دهنده مو', 'شامپو',
-  'روغن ریش', 'عطر مو', 'اکسسوری اصلاح'
+const starterPortfolioPhotos = [
+  'photo-1621605815971-fbc98d665033',
+  'photo-1503951914875-452162b0f3f1',
+  'photo-1622296089863-eb7fc530daa8',
+  'photo-1599351431202-1e0f0137899a'
 ];
 
 async function initializeServiceCatalog() {
@@ -72,45 +72,19 @@ async function initializeServiceCatalog() {
   }, { upsert: true });
 }
 
-async function initializeProductCatalog() {
-  await Product.updateMany({
-    name: { $in: legacyProductNames },
-    price: 0,
-    stock: 0
-  }, { $set: { active: false } });
-  await Promise.all(demoProducts.map(({ name, description, image }) => Product.updateOne(
-    { name },
-    { $setOnInsert: { name, description, image, price: 0, stock: 0, active: true } },
-    { upsert: true }
-  )));
-}
-
-async function initializeDemoReviews() {
-  const migrationKey = 'demo-reviews-v1';
-  if (await Setting.exists({ key: migrationKey })) return;
-  await Review.insertMany(demoReviews.map(({ name, text, rating }) => ({
-    name, text, rating, approved: true, isDemo: true
-  })));
-  await Setting.updateOne({ key: migrationKey }, {
-    $setOnInsert: { value: { count: demoReviews.length } }
-  }, { upsert: true });
-}
-
 export async function initializeData() {
   await initializeServiceCatalog();
-  await initializeProductCatalog();
-  await initializeDemoReviews();
-
-  if (await PortfolioItem.estimatedDocumentCount() === 0) {
-    await PortfolioItem.insertMany([
-      ['کلاسیک مدرن', 'hair', 'photo-1621605815971-fbc98d665033'],
-      ['فید دقیق', 'style', 'photo-1503951914875-452162b0f3f1'],
-      ['استایل شخصی', 'hair', 'photo-1622296089863-eb7fc530daa8'],
-      ['جزئیات ریش', 'beard', 'photo-1599351431202-1e0f0137899a']
-    ].map(([title, category, image], order) => ({
-      title, category, image: `https://images.unsplash.com/${image}?auto=format&fit=crop&w=1200&q=85`, order
-    })));
-  }
+  await Product.updateMany({
+    price: 0,
+    stock: 0,
+    image: /^https:\/\/images\.unsplash\.com\//,
+    isDemo: { $ne: true }
+  }, { $set: { isDemo: true, active: false } });
+  await PortfolioItem.updateMany({
+    image: { $regex: new RegExp(`^https://images\\.unsplash\\.com/(${starterPortfolioPhotos.join('|')})`) },
+    active: { $ne: false }
+  }, { $set: { active: false } });
+  await Review.updateMany({ isDemo: true, approved: true }, { $set: { approved: false } });
 
   const timezone = process.env.SHOP_TIMEZONE || 'Asia/Tehran';
   await Setting.updateOne({ key: 'shop' }, {
@@ -124,8 +98,11 @@ export async function initializeData() {
         youtube: '',
         mapUrl: process.env.SHOP_MAP_URL || '',
         timezone,
-        hours: DEFAULT_HOURS,
-        scheduleConfigured: true,
+        hours: {},
+        scheduleConfigured: false,
+        shippingConfigured: false,
+        shippingFee: null,
+        shippingPolicy: '',
         holidays: [],
         manualStatus: 'auto'
       }
@@ -133,13 +110,11 @@ export async function initializeData() {
   }, { upsert: true });
   const shopSetting = await Setting.findOne({ key: 'shop' }).lean();
   const savedShop = shopSetting.value || {};
-  if (!savedShop.scheduleConfigured) {
-    const savedHours = savedShop.hours || {};
-    const hasSavedHours = Object.keys(savedHours).length > 0;
+  if (!savedShop.scheduleConfigured && Object.keys(savedShop.hours || {}).length > 0) {
     await Setting.updateOne({ key: 'shop' }, {
       $set: { value: {
         ...savedShop,
-        hours: hasSavedHours ? savedHours : DEFAULT_HOURS,
+        hours: savedShop.hours,
         scheduleConfigured: true
       } }
     });

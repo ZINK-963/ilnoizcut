@@ -1,32 +1,25 @@
-import { escapeHtml, formatDate, formatPrice, initializeCsrf, request } from './api.js';
+import { assetUrl, escapeHtml, formatDate, formatPrice, initializeCsrf, request } from './api.js';
 import { formatPersianDate, getPersianDateParts, persianDateToIso, persianMonthStart } from './persian-calendar.js';
-import { demoProducts, demoReviews } from './demo-content.js';
+import { readFavorites, toggleFavorite } from './favorites.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const categories = { hair: 'کوتاهی مو', beard: 'اصلاح ریش', style: 'استایل خاص' };
-const sampleServices = [
-  { _id: 'sample-haircut', name: 'اصلاح سر', description: 'اصلاح دقیق متناسب با فرم چهره و سلیقه شما.', duration: 45, price: 500000 },
-  { _id: 'sample-beard', name: 'اصلاح ریش', description: 'فرم‌دهی ظریف و مرتب‌سازی با تیغ و حوله گرم.', duration: 30, price: 300000 },
-  { _id: 'sample-buzz', name: 'کوتاهی صفر سر', description: 'کوتاهی یکدست و دقیق با ماشین اصلاح.', duration: 30, price: 200000 },
-  { _id: 'sample-cleanse', name: 'پاکسازی صورت', description: 'پاکسازی و رسیدگی تخصصی برای پوستی شاداب‌تر.', duration: 60, price: 800000 },
-  { _id: 'sample-keratin', name: 'کراتین مو', description: 'احیا و صافی مو با کراتین حرفه‌ای.', duration: 120, price: 2000000 },
-  { _id: 'sample-perm', name: 'فر مو', description: 'حالت‌دهی و فر مو متناسب با استایل شما.', duration: 120, price: 2200000 },
-  { _id: 'sample-groom', name: 'خدمات کامل داماد', description: 'پکیج کامل آراستگی برای روز ویژه شما.', duration: 180, price: 3000000 },
-  { _id: 'sample-trim', name: 'مرتب سازی مو', description: 'مرتب‌سازی و پرداخت نهایی مو.', duration: 30, price: 400000 },
-  { _id: 'sample-low-fade', name: 'فید پایین (Low Fade)', description: 'فید تمیز و ظریف با محوشدن تدریجی از پایین سر.', duration: 45, price: 0 },
-  { _id: 'sample-mid-fade', name: 'فید میانی (Mid Fade)', description: 'فید متعادل و ترند با اتصال نرم به حجم بالای مو.', duration: 50, price: 0 },
-  { _id: 'sample-skin-fade', name: 'اسکین فید (Skin Fade)', description: 'فید پوست با جزئیات دقیق و پرداخت تمیز.', duration: 60, price: 0 },
-  { _id: 'sample-beard-fade', name: 'فید ریش', description: 'اتصال یکدست و محوشده‌ی ریش به خط مو.', duration: 35, price: 0 },
-  { _id: 'sample-box-beard', name: 'فرم‌دهی ریش باکس', description: 'خط‌گیری و فرم‌دهی ریش باکس متناسب با چهره.', duration: 30, price: 0 },
-  { _id: 'sample-classic-beard', name: 'ریش کلاسیک کوتاه', description: 'مرتب‌سازی و پرداخت ریش کوتاه با خطوط طبیعی.', duration: 25, price: 0 }
-];
-const samplePortfolio = [
-  { title: 'فید کلاسیک', category: 'hair', image: 'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=900&q=85' },
-  { title: 'کوتاهی مدرن', category: 'hair', image: 'https://images.unsplash.com/photo-1622296089863-eb7fc530daa8?auto=format&fit=crop&w=900&q=85' },
-  { title: 'استایل روز', category: 'style', image: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=900&q=85' },
-  { title: 'فرم‌دهی ریش', category: 'beard', image: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=900&q=85' }
-];
+const productCategories = {
+  haircare: 'مراقبت مو',
+  styling: 'حالت‌دهنده',
+  beard: 'مراقبت ریش',
+  tools: 'ابزار',
+  accessories: 'اکسسوری',
+  other: 'سایر'
+};
+const returnStatusLabels = {
+  requested: 'در انتظار بررسی مدیریت',
+  approved: 'در انتظار ارسال محصول برگشتی',
+  rejected: 'درخواست رد شد',
+  received: 'محصول برگشتی دریافت شد',
+  closed: 'درخواست بسته شد'
+};
 const dayLabels = { sun: 'یکشنبه', mon: 'دوشنبه', tue: 'سه‌شنبه', wed: 'چهارشنبه', thu: 'پنجشنبه', fri: 'جمعه', sat: 'شنبه' };
 const cartKey = 'jjcut-cart';
 const calendarTimeZone = 'Asia/Tehran';
@@ -36,13 +29,27 @@ let bookingStep = 1;
 let selectedSlot = '';
 const selectedServices = new Set();
 let bookingEnabled = false;
+let verifiedBookingPhone = '';
 let productCatalog = [];
 let visibleProductCount = 12;
+const productFilters = { query: '', stock: 'all', category: 'all', favorites: false, sort: 'newest' };
 let customerAccount = null;
+let accountActivityRequestId = 0;
+let accountAppointments = [];
+let accountOrders = [];
+let guestAppointments = [];
+let guestOrders = [];
+let guestVerifiedPhone = '';
+let reschedulingAppointmentId = '';
+let reschedulingGuest = false;
+let returningOrderId = '';
+let returningGuest = false;
 let authMode = 'login';
 let visibleMonth;
 let slotRequestId = 0;
 let toastTimer;
+const modalOpeners = new Map();
+let lightboxOpener = null;
 
 const toman = (value) => formatPrice(value);
 function toast(message) {
@@ -60,15 +67,26 @@ function setMessage(form, message, kind = '') {
 function openModal(id) {
   const modal = document.getElementById(id);
   if (!modal) return;
+  modalOpeners.set(id, document.activeElement);
   modal.classList.add('is-open');
   modal.setAttribute('aria-hidden', 'false');
   document.body.classList.add('modal-open');
-  setTimeout(() => $('input,select,button', modal)?.focus(), 80);
+  setTimeout(() => $('.dialog-close', modal)?.focus(), 80);
 }
 function closeModal(modal) {
   modal.classList.remove('is-open');
   modal.setAttribute('aria-hidden', 'true');
   if (!$('.modal-backdrop.is-open')) document.body.classList.remove('modal-open');
+  modalOpeners.get(modal.id)?.focus();
+  modalOpeners.delete(modal.id);
+}
+function closeLightbox() {
+  const lightbox = $('#lightbox');
+  lightbox.classList.remove('is-open');
+  lightbox.setAttribute('aria-hidden', 'true');
+  if (!$('.modal-backdrop.is-open')) document.body.classList.remove('modal-open');
+  lightboxOpener?.focus();
+  lightboxOpener = null;
 }
 function moneyOrQuote(value) { return Number(value) > 0 ? toman(value) : 'قیمت با استعلام'; }
 
@@ -78,25 +96,25 @@ function renderServices(services, canBook = true) {
       <div><h3>${escapeHtml(service.name)}</h3><p>${escapeHtml(service.description)}</p></div>
       <span class="service-duration">${new Intl.NumberFormat('fa-IR').format(service.duration)} دقیقه</span>
       <strong class="service-price">${moneyOrQuote(service.price)}</strong>
-    </article>`).join('') : '<p class="empty-state">خدمات از پنل مدیریت به‌زودی معرفی می‌شوند.</p>';
+    </article>`).join('') : `<p class="empty-state">${canBook ? 'خدماتی برای نمایش ثبت نشده است.' : 'فهرست زنده‌ی خدمات در دسترس نیست.'}</p>`;
   $('#service-list').innerHTML = markup;
-  $('#booking-services').innerHTML = `${canBook ? '' : '<p class="booking-offline-note" role="status">برای دیدن زمان‌های واقعی، اتصال سرور رزرو لازم است. این فهرست فقط نمایشی است.</p>'}${services.length ? services.map((service) => `
+  $('#booking-services').innerHTML = `${canBook ? '' : '<p class="booking-offline-note" role="status">برای دریافت خدمات و رزرو نوبت، اتصال سرور لازم است.</p>'}${services.length ? services.map((service) => `
     <button class="booking-service-option" type="button" data-service-id="${escapeHtml(service._id)}" aria-pressed="false" ${canBook ? '' : 'disabled'}>
       <span class="service-check" aria-hidden="true"></span>
       <span class="service-option-copy"><strong>${escapeHtml(service.name)}</strong><small>${new Intl.NumberFormat('fa-IR').format(service.duration)} دقیقه</small></span>
       <strong class="service-option-price">${escapeHtml(moneyOrQuote(service.price))}</strong>
-    </button>`).join('') : '<p class="empty-state">فعلاً خدمتی برای رزرو وجود ندارد.</p>'}`;
+    </button>`).join('') : canBook ? '<p class="empty-state">فعلاً خدمتی برای رزرو وجود ندارد.</p>' : ''}`;
   renderBookingSelection();
 }
 
 function renderPortfolio(items) {
   const grid = $('#portfolio-grid');
-  const portfolioItems = items.length ? items : samplePortfolio;
-  grid.innerHTML = portfolioItems.map((item, index) => `
+  const visibleItems = items.filter((item) => assetUrl(item.image));
+  grid.innerHTML = visibleItems.length ? visibleItems.map((item, index) => `
     <figure class="portfolio-card" data-category="${escapeHtml(item.category)}" style="animation-delay:${Math.min(index, 6) * 55}ms">
-      <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" loading="lazy">
+      <button class="portfolio-open" type="button" aria-label="نمایش بزرگ‌تر ${escapeHtml(item.title)}"><img src="${escapeHtml(assetUrl(item.image))}" alt="" loading="lazy"></button>
       <figcaption><span>${escapeHtml(item.title)}<small>${escapeHtml(categories[item.category] || 'ILNOIZ /CUT')}</small></span><span aria-hidden="true">↙</span></figcaption>
-    </figure>`).join('');
+    </figure>`).join('') : `<p class="empty-state">${items.length ? 'تصاویر نمونه‌کار در دسترس نیستند.' : 'نمونه‌کار واقعی هنوز ثبت نشده است.'}</p>`;
 }
 
 function renderProducts(products, reset = true) {
@@ -105,60 +123,79 @@ function renderProducts(products, reset = true) {
     visibleProductCount = 12;
   }
   shopData = { ...(shopData || {}), products: productCatalog };
-  const visibleProducts = productCatalog.slice(0, visibleProductCount);
+  const favorites = readFavorites();
+  const query = productFilters.query.trim().toLocaleLowerCase('fa-IR');
+  let filteredProducts = productCatalog.filter((product) => {
+    const matchesQuery = !query || `${product.name} ${product.description || ''} ${product.specifications || ''}`.toLocaleLowerCase('fa-IR').includes(query);
+    const matchesStock = productFilters.stock === 'all'
+      || (productFilters.stock === 'available' ? product.stock > 0 : product.stock < 1);
+    const matchesCategory = productFilters.category === 'all' || (product.category || 'other') === productFilters.category;
+    const matchesFavorites = !productFilters.favorites || favorites.has(product._id);
+    return matchesQuery && matchesStock && matchesCategory && matchesFavorites;
+  });
+  if (productFilters.sort === 'price-asc') filteredProducts = [...filteredProducts].sort((a, b) => a.price - b.price);
+  if (productFilters.sort === 'price-desc') filteredProducts = [...filteredProducts].sort((a, b) => b.price - a.price);
+  if (productFilters.sort === 'name') filteredProducts = [...filteredProducts].sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+  const visibleProducts = filteredProducts.slice(0, visibleProductCount);
   $('#product-grid').innerHTML = visibleProducts.length ? visibleProducts.map((product) => `
     <article class="product-card" data-product-id="${escapeHtml(product._id)}">
       <a class="product-card-main" href="./product.html?id=${encodeURIComponent(product._id)}" aria-label="جزئیات ${escapeHtml(product.name)}">
-        <div class="product-visual">${product.image ? `<img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" loading="lazy">` : ''}
+        <div class="product-visual">${assetUrl(product.image) ? `<img src="${escapeHtml(assetUrl(product.image))}" alt="${escapeHtml(product.name)}" loading="lazy">` : ''}
           <span class="product-stock ${product.stock > 0 ? '' : 'is-unavailable'}">${product.stock > 0 ? 'موجود' : product.price > 0 ? 'ناموجود' : 'به‌زودی'}</span>
-          <span class="product-edition">ILNOIZ /CUT <i>SELECTED</i></span>
+          <span class="product-edition">${escapeHtml(productCategories[product.category] || productCategories.other)} <i>SELECTED</i></span>
           <span class="product-visual-link" aria-hidden="true">↗</span>
         </div>
         <div class="product-info">
-          <span class="product-category">BARBER ESSENTIALS <i>—</i> ${new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 }).format(productCatalog.indexOf(product) + 1)}</span>
+          <span class="product-category">${escapeHtml(productCategories[product.category] || productCategories.other)} <i>—</i> ${new Intl.NumberFormat('fa-IR', { minimumIntegerDigits: 2 }).format(productCatalog.indexOf(product) + 1)}</span>
           <h3>${escapeHtml(product.name)}</h3>
           <p>${escapeHtml(product.description)}</p>
         </div>
       </a>
+      <button class="product-favorite" type="button" data-favorite-product="${escapeHtml(product._id)}" aria-pressed="${favorites.has(product._id)}" aria-label="${favorites.has(product._id) ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}">${favorites.has(product._id) ? '♥' : '♡'}</button>
       <div class="product-bottom"><strong class="product-price">${moneyOrQuote(product.price)}</strong>
         <button class="product-add" type="button" data-add-product="${escapeHtml(product._id)}" aria-label="افزودن ${escapeHtml(product.name)} به سبد" ${product.stock < 1 || product.price < 1 ? 'disabled' : ''}>
           <span>افزودن</span><b aria-hidden="true">+</b>
         </button>
       </div>
     </article>`).join('') : '<div class="empty-state">محصولی برای نمایش وجود ندارد.</div>';
-  const unconfiguredCount = productCatalog.filter((product) => Number(product.price) < 1).length;
   const note = $('#catalog-note');
-  note.hidden = unconfiguredCount === 0;
-  note.textContent = unconfiguredCount
-    ? `${new Intl.NumberFormat('fa-IR').format(unconfiguredCount)} محصول کاتالوگ اولیه است؛ قیمت و موجودی واقعی را پیش از فروش در پنل مدیریت وارد کنید.`
-    : '';
+  note.hidden = true;
+  note.textContent = '';
   const more = $('#product-more');
-  more.hidden = visibleProductCount >= productCatalog.length;
-  more.textContent = `نمایش ${new Intl.NumberFormat('fa-IR').format(Math.min(12, productCatalog.length - visibleProductCount))} محصول دیگر ↓`;
+  more.hidden = visibleProductCount >= filteredProducts.length;
+  more.textContent = `نمایش ${new Intl.NumberFormat('fa-IR').format(Math.min(12, filteredProducts.length - visibleProductCount))} محصول دیگر ↓`;
+  $('#product-favorites-filter').setAttribute('aria-pressed', String(productFilters.favorites));
+  $('#product-favorites-filter').textContent = productFilters.favorites ? 'نمایش همه‌ی محصولات ♡' : 'علاقه‌مندی‌ها ♡';
 }
 
 function renderReviews(reviews) {
   $('#review-grid').innerHTML = reviews.length ? reviews.slice(0, 20).map((review) => `
-    <article class="review-card">${review.isDemo ? '<span class="review-demo-label">نمونه نمایشی</span>' : ''}<div class="review-stars" aria-label="${review.rating} از ۵ ستاره">${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}</div>
-      <blockquote>«${escapeHtml(review.text)}»</blockquote><div class="review-author">${review.avatar ? `<img src="${escapeHtml(review.avatar)}" alt="" loading="lazy">` : `<span class="review-avatar" aria-hidden="true">${escapeHtml(review.name.slice(0, 1))}</span>`}<span>${escapeHtml(review.name)}</span></div></article>`).join('') :
+    <article class="review-card"><div class="review-stars" aria-label="${review.rating} از ۵ ستاره">${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}</div>
+      <blockquote>«${escapeHtml(review.text)}»</blockquote><div class="review-author">${assetUrl(review.avatar) ? `<img src="${escapeHtml(assetUrl(review.avatar))}" alt="" loading="lazy">` : `<span class="review-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="8" r="3.5"></circle><path d="M4.5 20a7.5 7.5 0 0 1 15 0"></path></svg></span>`}<span>${escapeHtml(review.name)}</span></div></article>`).join('') :
     '<div class="review-empty">اولین تجربه‌تان را با ما به اشتراک بگذارید.</div>';
 }
 
 function showPublicLoadFailure() {
-  const message = 'اتصال به سامانه برقرار نشد؛ اجرای سرور و اتصال پایگاه‌داده را بررسی کنید.';
-  shopData = { ...(shopData || {}), services: sampleServices, products: demoProducts };
+  const message = 'اطلاعات زنده در دسترس نیست؛ لطفاً بعداً دوباره تلاش کنید.';
   bookingEnabled = false;
-  renderServices(sampleServices, false);
-  renderPortfolio(samplePortfolio);
-  renderProducts(demoProducts);
-  renderReviews(demoReviews);
+  shopData = null;
+  renderServices([], false);
+  renderPortfolio([]);
+  renderProducts([]);
+  renderReviews([]);
   $('.status-value', $('#hero-status')).textContent = 'وضعیت نامشخص';
-  $('.status-hours', $('#hero-status')).textContent = 'اتصال سرور بررسی شود';
+  $('.status-hours', $('#hero-status')).textContent = message;
   $('#footer-hours').innerHTML = `<span role="status">${escapeHtml(message)}</span>`;
+  $('#footer-phone').hidden = true;
+  $('#footer-address').hidden = true;
+  $('#footer-map').hidden = true;
+  $('#social-links').innerHTML = `<span role="status">${escapeHtml(message)}</span>`;
+  toast(message);
 }
 
 function renderShop(shop, status) {
   shopData = { ...(shopData || {}), shop };
+  updateBusinessStructuredData(shop);
   const statusCard = $('#hero-status');
   statusCard.classList.toggle('is-open', status.isOpen);
   $('.status-value', statusCard).textContent = status.manualStatus === 'closed'
@@ -167,17 +204,23 @@ function renderShop(shop, status) {
     ? `امروز تا ${status.closesAt || 'پایان ساعت کاری'}`
     : status.nextOpen ? `بازگشایی ${formatDate(status.nextOpen, { weekday: 'long', hour: '2-digit', minute: '2-digit' }, shop.timezone)}`
       : 'ساعت کاری ثبت نشده';
-  const phone = shop.phone || '09903976906';
+  const phone = shop.phone || '';
   $('#footer-phone').textContent = phone;
   $('#footer-phone').href = `tel:${phone.replace(/[^\d+]/g, '')}`;
-  $('#footer-address').textContent = shop.address || 'ایوان، خیابان شهید باهنر، بالاتر از چهارراه اول';
-  const instagramValue = shop.instagram || 'ilnoiz.jr';
+  $('#footer-phone').hidden = !phone;
+  const address = shop.address || '';
+  $('#footer-address').textContent = address;
+  $('#footer-address').hidden = !address;
+  const instagramValue = shop.instagram || '';
   const instagramUsername = (instagramValue.match(/instagram\.com\/([^/?#]+)/i)?.[1] || instagramValue).replace(/^@/, '');
-  const instagramUrl = /^https?:\/\//i.test(instagramValue)
-    ? safeExternal(instagramValue)
-    : `https://www.instagram.com/${encodeURIComponent(instagramUsername)}/`;
+  const instagramUrl = instagramValue
+    ? /^https?:\/\//i.test(instagramValue)
+      ? safeExternal(instagramValue)
+      : `https://www.instagram.com/${encodeURIComponent(instagramUsername)}/`
+    : '';
   $('#footer-instagram').href = instagramUrl;
-  $('#footer-instagram').textContent = `اینستاگرام: @${instagramUsername} ↗`;
+  $('#footer-instagram').textContent = instagramValue ? `اینستاگرام: @${instagramUsername} ↗` : '';
+  $('#footer-instagram').hidden = !instagramValue;
   const map = $('#footer-map');
   if (shop.mapUrl) { map.href = shop.mapUrl; map.hidden = false; }
   const socialLinks = [
@@ -193,6 +236,32 @@ function renderShop(shop, status) {
     return `<span>${dayLabels[day] || day} <b dir="ltr">${intervals.map(({ open, close }) => `${escapeHtml(open)} — ${escapeHtml(close)}`).join(' · ') || 'تعطیل'}</b></span>`;
   }).join('')
     : '<span>ساعت کاری در پنل مدیریت تکمیل می‌شود</span>';
+}
+
+function updateBusinessStructuredData(shop) {
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'BarberShop',
+    name: shop.name || 'ILNOIZ /CUT',
+    description: 'آرایشگاه مردانه',
+    url: 'https://zink-963.github.io/ilnoizcut/',
+    logo: 'https://zink-963.github.io/ilnoizcut/images/ilnoiz-favicon.png',
+    image: 'https://zink-963.github.io/ilnoizcut/images/ilnoiz-logo.png'
+  };
+  if (shop.phone) schema.telephone = shop.phone;
+  if (shop.address) schema.address = { '@type': 'PostalAddress', streetAddress: shop.address };
+  if (shop.mapUrl) schema.hasMap = shop.mapUrl;
+  const profiles = [shop.instagram, shop.telegram, shop.youtube].filter((url) => /^https?:\/\//i.test(url || ''));
+  if (profiles.length) schema.sameAs = profiles;
+  const weekdays = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
+  const openingHours = Object.entries(shop.hours || {}).flatMap(([day, value]) => {
+    const intervals = Array.isArray(value) ? value : value?.open ? [value] : [];
+    return intervals.filter(({ open, close }) => open && close).map(({ open, close }) => ({
+      '@type': 'OpeningHoursSpecification', dayOfWeek: weekdays[day], opens: open, closes: close
+    }));
+  }).filter((interval) => interval.dayOfWeek);
+  if (shop.scheduleConfigured && openingHours.length) schema.openingHoursSpecification = openingHours;
+  $('script[type="application/ld+json"]').textContent = JSON.stringify(schema);
 }
 
 function safeExternal(url) {
@@ -221,22 +290,33 @@ function renderCart() {
     const product = products.find((item) => item._id === entry.id);
     if (!product) return '';
     total += product.price * entry.quantity;
-    return `<article class="cart-item">${product.image ? `<img src="${escapeHtml(product.image)}" alt="">` : '<span></span>'}
+    return `<article class="cart-item">${assetUrl(product.image) ? `<img src="${escapeHtml(assetUrl(product.image))}" alt="">` : '<span></span>'}
       <div><h3>${escapeHtml(product.name)}</h3><small>${toman(product.price)}</small></div>
       <div class="quantity-control"><button type="button" data-quantity="-1" data-id="${escapeHtml(entry.id)}" aria-label="کم کردن تعداد">−</button><span>${new Intl.NumberFormat('fa-IR').format(entry.quantity)}</span><button type="button" data-quantity="1" data-id="${escapeHtml(entry.id)}" aria-label="زیاد کردن تعداد">+</button></div>
     </article>`;
   }).join('') : '<p class="empty-state">سبد خرید شما خالی است.</p>';
-  $('#cart-total').textContent = toman(total);
+  const shippingConfigured = Boolean(shopData?.shop?.shippingConfigured)
+    && Number.isSafeInteger(shopData?.shop?.shippingFee)
+    && shopData.shop.shippingFee >= 0;
+  $('#cart-subtotal').textContent = toman(total);
+  $('#cart-shipping-fee').textContent = shippingConfigured
+    ? shopData.shop.shippingFee === 0 ? 'رایگان' : toman(shopData.shop.shippingFee)
+    : 'تنظیم نشده';
+  $('#cart-total').textContent = cart.length
+    ? shippingConfigured ? toman(total + shopData.shop.shippingFee) : 'پس از تعیین هزینه ارسال'
+    : '—';
   const phone = shopData?.shop?.phone || '';
   $('#cart-contact').href = phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : '#contact';
-  const configured = resolvedCart.length === cart.length
+  const configured = shippingConfigured && resolvedCart.length === cart.length
     && cart.every((entry) => {
       const product = products.find((item) => item._id === entry.id);
       return product && product.price > 0 && product.stock >= entry.quantity;
     });
-  $('#cart-note').textContent = cart.length && !configured
-    ? 'برای پرداخت، موجودی و قیمت محصولات باید در پنل مدیریت تکمیل شود.'
-    : 'پرداخت پس از تأیید موجودی از طریق درگاه امن زرین‌پال انجام می‌شود.';
+  $('#cart-note').textContent = cart.length && !shippingConfigured
+    ? 'روش و هزینه‌ی ارسال هنوز در تنظیمات فروشگاه ثبت نشده است؛ پرداخت تا تکمیل اطلاعات غیرفعال می‌ماند.'
+    : cart.length && !configured
+      ? 'برای پرداخت، موجودی و قیمت محصولات باید در پنل مدیریت تکمیل شود.'
+      : `${shopData?.shop?.shippingPolicy || ''} پرداخت پس از تأیید موجودی از طریق درگاه امن زرین‌پال انجام می‌شود.`;
   $('#cart-checkout-form').hidden = !cart.length || !configured;
   if (customerAccount) {
     $('#checkout-name').value = customerAccount.name;
@@ -246,20 +326,32 @@ function renderCart() {
 
 function setBookingStep(step) {
   bookingStep = step;
-  $$('.step').forEach((item, index) => item.classList.toggle('is-current', index + 1 === step));
-  $('.booking-service-fieldset').hidden = step !== 1;
-  $('#booking-selection-total').hidden = step === 1;
+  const rescheduling = Boolean(reschedulingAppointmentId);
+  $$('.step').forEach((item, index) => {
+    item.classList.toggle('is-current', index + 1 === step);
+    if (index + 1 === step) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+  });
+  $('.booking-steps').hidden = rescheduling;
+  $('#booking-reschedule-note').hidden = !rescheduling;
+  $('.booking-service-fieldset').hidden = step !== 1 || rescheduling;
+  $('#booking-selection-total').hidden = step === 1 && !rescheduling;
   $('#persian-calendar').hidden = step !== 1;
   $('#selected-date').hidden = step < 2;
   $('.slot-fieldset').hidden = step === 1;
-  $('.booking-customer').hidden = step !== 3;
-  $('#customer-name').required = step === 3;
-  $('#customer-phone').required = step === 3;
-  $('[data-booking-back]').hidden = step === 1;
+  $('.booking-customer').hidden = step !== 3 || rescheduling;
+  $('.booking-phone-verification').hidden = step !== 4 || rescheduling;
+  $('#customer-name').required = step === 3 && !rescheduling;
+  $('#customer-phone').required = step === 3 && !rescheduling;
+  $('#booking-otp').required = step === 4 && !rescheduling;
+  $('[data-booking-back]').hidden = step <= 1;
   if (step === 2) $('[data-booking-back]').textContent = 'ویرایش خدمات و تاریخ';
   if (step === 3) $('[data-booking-back]').textContent = 'تغییر زمان نوبت';
-  $('#booking-form button[type="submit"]').innerHTML = step === 3 ? 'ثبت درخواست نوبت <span>←</span>'
-    : step === 2 ? 'ادامه و ثبت اطلاعات <span>←</span>' : 'بررسی زمان‌های آزاد <span>←</span>';
+  if (step === 4) $('[data-booking-back]').textContent = 'ویرایش اطلاعات تماس';
+  $('#booking-form button[type="submit"]').innerHTML = rescheduling ? 'تأیید زمان جدید <span>←</span>'
+    : step === 4 ? 'ثبت درخواست نوبت <span>←</span>'
+    : step === 3 ? 'تأیید شماره با پیامک <span>←</span>'
+      : step === 2 ? 'ادامه و ثبت اطلاعات <span>←</span>' : 'بررسی زمان‌های آزاد <span>←</span>';
 }
 function renderBookingSelection() {
   const selected = [...selectedServices];
@@ -332,14 +424,114 @@ function renderAccount() {
   const authenticated = Boolean(customerAccount);
   $('#account-guest').hidden = authenticated;
   $('#account-profile').hidden = !authenticated;
+  accountActivityRequestId += 1;
   if (authenticated) {
     $('#account-user-name').textContent = customerAccount.name;
     $('#account-user-phone').textContent = customerAccount.phone;
     $('.account-label', $('[data-account-open]')).textContent = 'حساب من';
     $('#checkout-name').value = customerAccount.name;
     $('#checkout-phone').value = customerAccount.phone;
+    void loadAccountActivity();
   } else {
     $('.account-label', $('[data-account-open]')).textContent = 'حساب کاربری';
+    $('#account-activity').innerHTML = '';
+    accountAppointments = [];
+    accountOrders = [];
+    guestVerifiedPhone = '';
+    guestAppointments = [];
+    guestOrders = [];
+    $('#guest-appointment-list').innerHTML = '';
+  }
+}
+
+function renderAccountActivity({ appointments, orders }) {
+  accountAppointments = appointments;
+  accountOrders = orders;
+  const appointmentMarkup = appointmentHistoryMarkup(appointments, 'نوبتی به حساب شما پیوند نخورده است.');
+  const orderMarkup = orderHistoryMarkup(orders, 'سفارشی ثبت نشده است.');
+  $('#account-activity').innerHTML = `<h3>نوبت‌های من</h3>${appointmentMarkup}<h3>سفارش‌های من</h3>${orderMarkup}`;
+}
+
+function appointmentHistoryMarkup(appointments, emptyMessage) {
+  const appointmentLabels = { pending: 'در انتظار تأیید', approved: 'تأیید شده', cancelled: 'لغو شده', completed: 'انجام شده' };
+  return appointments.length ? appointments.map((appointment) => {
+    const canCancel = ['pending', 'approved'].includes(appointment.status)
+      && new Date(appointment.startsAt).getTime() > Date.now();
+    const canReschedule = canCancel && appointment.serviceItems?.length;
+    return `<article class="account-history-item">
+      <div><strong>${escapeHtml(appointment.serviceName)}</strong><small>${formatDate(appointment.startsAt, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }, shopData?.shop?.timezone)}</small></div>
+      <span>${escapeHtml(appointmentLabels[appointment.status] || 'نامشخص')}</span>
+      ${canReschedule ? `<button type="button" class="action-button" data-reschedule-appointment="${escapeHtml(appointment._id)}">تغییر زمان</button>` : ''}
+      ${canCancel ? `<button type="button" class="action-button danger" data-cancel-appointment="${escapeHtml(appointment._id)}">لغو نوبت</button>` : ''}
+    </article>`;
+  }).join('') : `<p class="field-hint">${escapeHtml(emptyMessage)}</p>`;
+}
+
+function renderGuestAppointments() {
+  const appointmentMarkup = appointmentHistoryMarkup(guestAppointments, 'برای این شماره نوبتی ثبت نشده است.');
+  const orderMarkup = orderHistoryMarkup(guestOrders, 'سفارشی برای این شماره ثبت نشده است.');
+  $('#guest-appointment-list').innerHTML = `<h3>نوبت‌های این شماره</h3>${appointmentMarkup}<h3>سفارش‌های این شماره</h3>${orderMarkup}`;
+}
+
+async function loadGuestAppointments() {
+  const phone = guestVerifiedPhone;
+  const container = $('#guest-appointment-list');
+  container.innerHTML = '<p class="field-hint">در حال دریافت سوابق…</p>';
+  try {
+    const result = await request('/api/guest/appointments');
+    if (phone === guestVerifiedPhone) {
+      guestAppointments = result.appointments;
+      guestOrders = result.orders;
+      renderGuestAppointments();
+    }
+  } catch (error) {
+    if (phone === guestVerifiedPhone) {
+      container.innerHTML = `<p class="form-message is-error" role="status">${escapeHtml(error.message)}</p>`;
+    }
+  }
+}
+
+function orderHistoryMarkup(orders, emptyMessage) {
+  const orderLabels = {
+    payment_pending: 'در انتظار پرداخت',
+    paid: 'پرداخت‌شده',
+    fulfilled: 'تحویل‌شده',
+    payment_failed: 'پرداخت ناموفق',
+    expired: 'مهلت پرداخت تمام‌شده'
+  };
+  const eligible = new Set(['paid', 'fulfilled']);
+  const returnsConfigured = Boolean(shopData?.shop?.returnsPolicy?.trim());
+  return orders.length ? orders.map((order) => {
+    const returnMarkup = order.returnRequest
+      ? `<small class="return-request-status">مرجوعی: ${escapeHtml(returnStatusLabels[order.returnRequest.status] || 'نامشخص')}</small>`
+      : eligible.has(order.status) && returnsConfigured
+        ? `<button type="button" class="action-button" data-request-return="${escapeHtml(order._id)}">درخواست مرجوعی</button>`
+        : eligible.has(order.status)
+          ? '<small class="return-request-status">تا ثبت سیاست واقعی، درخواست مرجوعی غیرفعال است.</small>'
+          : '';
+    return `<article class="account-history-item">
+      <div><strong>${order.items.map((item) => escapeHtml(item.name)).join('، ')}</strong><small>${formatDate(order.createdAt, { year: 'numeric', month: 'long', day: 'numeric' })}</small></div>
+      <span>${escapeHtml(orderLabels[order.status] || 'نامشخص')}</span>
+      <strong>${toman(order.totalPrice)}</strong>
+      ${returnMarkup}
+    </article>`;
+  }).join('') : `<p class="field-hint">${escapeHtml(emptyMessage)}</p>`;
+}
+
+async function loadAccountActivity() {
+  const requestId = ++accountActivityRequestId;
+  const accountId = customerAccount?.id;
+  const container = $('#account-activity');
+  container.innerHTML = '<p class="field-hint">در حال دریافت سوابق…</p>';
+  try {
+    const activity = await request('/api/account/activity');
+    if (requestId === accountActivityRequestId && customerAccount?.id === accountId) {
+      renderAccountActivity(activity);
+    }
+  } catch (error) {
+    if (requestId === accountActivityRequestId && customerAccount?.id === accountId) {
+      container.innerHTML = `<p class="form-message is-error" role="status">${escapeHtml(error.message)}</p>`;
+    }
   }
 }
 
@@ -352,6 +544,75 @@ function setAuthMode(mode) {
   $('[data-auth-mode="register"]').classList.toggle('is-selected', mode === 'register');
   $('button[type="submit"]', $('#account-form')).textContent = mode === 'register' ? 'ساخت حساب کاربری' : 'ورود';
   setMessage($('#account-form'), '');
+}
+
+function normalizeDigits(value) {
+  return value.replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+}
+
+function beginAppointmentReschedule(appointment, guest) {
+  reschedulingAppointmentId = appointment._id;
+  reschedulingGuest = guest;
+  selectedServices.clear();
+  appointment.serviceItems.forEach((item) => selectedServices.add(String(item.service)));
+  renderBookingSelection();
+  $('#booking-form').reset();
+  $('#customer-name').value = guest ? appointment.customerName : customerAccount.name;
+  $('#customer-phone').value = guest ? appointment.phone : customerAccount.phone;
+  $('#booking-date').value = '';
+  $('#booking-form [name="startsAt"]').value = '';
+  selectedSlot = '';
+  const today = getPersianDateParts(new Date());
+  visibleMonth = persianMonthStart(today.year, today.month);
+  $('#booking-reschedule-note').textContent = `انتخاب زمان جدید برای ${appointment.serviceName}`;
+  setBookingStep(1);
+  setMessage($('#booking-form'), '');
+  renderCalendar();
+  renderSelectedDate();
+  $('#time-slots').innerHTML = '<span class="field-hint">ابتدا یک تاریخ جدید انتخاب کنید.</span>';
+  openModal('booking-modal');
+}
+
+function beginReturnRequest(order, guest) {
+  returningOrderId = order._id;
+  returningGuest = guest;
+  $('#return-policy-copy').textContent = shopData?.shop?.returnsPolicy || '';
+  $('#return-order-summary').textContent = `سفارش ${order.items.map((item) => item.name).join('، ')} · ${toman(order.totalPrice)}`;
+  const form = $('#return-request-form');
+  form.reset();
+  setMessage(form, '');
+  openModal('return-modal');
+}
+
+async function handleAppointmentHistoryAction(event, guest) {
+  const returnButton = event.target.closest('[data-request-return]');
+  if (returnButton) {
+    const orders = guest ? guestOrders : accountOrders;
+    const order = orders.find((item) => item._id === returnButton.dataset.requestReturn);
+    if (order) beginReturnRequest(order, guest);
+    return;
+  }
+  const appointments = guest ? guestAppointments : accountAppointments;
+  const reschedule = event.target.closest('[data-reschedule-appointment]');
+  if (reschedule) {
+    const appointment = appointments.find((item) => item._id === reschedule.dataset.rescheduleAppointment);
+    if (appointment) beginAppointmentReschedule(appointment, guest);
+    return;
+  }
+  const button = event.target.closest('[data-cancel-appointment]');
+  if (!button || !window.confirm('این نوبت لغو شود؟')) return;
+  button.disabled = true;
+  try {
+    const prefix = guest ? '/api/guest' : '/api/account';
+    const result = await request(`${prefix}/appointments/${encodeURIComponent(button.dataset.cancelAppointment)}/cancel`, { method: 'PATCH' });
+    toast(result.message);
+    if (guest) await loadGuestAppointments();
+    else await loadAccountActivity();
+  } catch (error) {
+    toast(error.message);
+    button.disabled = false;
+  }
 }
 
 function bindEvents() {
@@ -384,9 +645,9 @@ function bindEvents() {
     if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
       activeSection = sections[sections.length - 1]?.id || activeSection;
     }
-    const dockSection = sections
-      .filter((section) => dockNavigationIds.has(section.id) && section.getBoundingClientRect().top <= activeLine)
-      .pop()?.id || 'top';
+    const dockSection = activeSection === 'top' || dockNavigationIds.has(activeSection)
+      ? activeSection
+      : '';
     navigationTargets.forEach((link) => {
       const targetSection = link.classList.contains('dock-link') ? dockSection : activeSection;
       const active = link.hash === `#${targetSection}`;
@@ -407,22 +668,44 @@ function bindEvents() {
   scheduleScrollState();
 
   const menuToggle = $('.menu-toggle');
+  const mainNav = $('.main-nav');
+  const setMenuExpanded = (expanded) => {
+    menuToggle.setAttribute('aria-expanded', String(expanded));
+    menuToggle.setAttribute('aria-label', expanded ? 'بستن منو' : 'باز کردن منو');
+    mainNav.classList.toggle('is-open', expanded);
+  };
   setBookingStep(1);
   menuToggle.addEventListener('click', () => {
     const expanded = menuToggle.getAttribute('aria-expanded') === 'true';
-    menuToggle.setAttribute('aria-expanded', String(!expanded));
-    $('.main-nav').classList.toggle('is-open', !expanded);
+    setMenuExpanded(!expanded);
   });
   $$('.main-nav a').forEach((link) => link.addEventListener('click', () => {
-    $('.main-nav').classList.remove('is-open');
-    menuToggle.setAttribute('aria-expanded', 'false');
+    setMenuExpanded(false);
   }));
+  $$('.mobile-account').forEach((button) => button.addEventListener('click', () => {
+    setMenuExpanded(false);
+  }));
+  document.addEventListener('click', (event) => {
+    if (!header.contains(event.target)) setMenuExpanded(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setMenuExpanded(false);
+  });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 1080) setMenuExpanded(false);
+  }, { passive: true });
   $$('.dock-link').forEach((link) => link.addEventListener('click', () => {
     scheduleScrollState();
   }));
   $$('[data-booking-open]').forEach((button) => button.addEventListener('click', () => {
+    reschedulingAppointmentId = '';
+    reschedulingGuest = false;
     setBookingStep(1);
     setMessage($('#booking-form'), '');
+    if (customerAccount) {
+      $('#customer-name').value = customerAccount.name;
+      $('#customer-phone').value = customerAccount.phone;
+    }
     renderCalendar();
     openModal('booking-modal');
   }));
@@ -444,32 +727,147 @@ function bindEvents() {
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       $$('.modal-backdrop.is-open').forEach(closeModal);
-      $('#lightbox').classList.remove('is-open');
+      closeLightbox();
+      setMenuExpanded(false);
+      return;
+    }
+    if (event.key === 'Tab') {
+      const modal = $('.modal-backdrop.is-open') || $('#lightbox.is-open');
+      if (!modal) return;
+      const focusable = $$('a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])', modal)
+        .filter((node) => !node.hidden && node.getAttribute('aria-hidden') !== 'true' && node.getClientRects().length);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
     }
   });
 
   $$('.filter-chip').forEach((button) => button.addEventListener('click', () => {
-    $$('.filter-chip').forEach((chip) => chip.classList.toggle('is-selected', chip === button));
+    $$('.filter-chip').forEach((chip) => {
+      chip.classList.toggle('is-selected', chip === button);
+      chip.setAttribute('aria-pressed', String(chip === button));
+    });
     $$('.portfolio-card').forEach((card) => { card.hidden = button.dataset.filter !== 'all' && card.dataset.category !== button.dataset.filter; });
   }));
   $('#portfolio-grid').addEventListener('click', (event) => {
-    const card = event.target.closest('.portfolio-card');
+    const button = event.target.closest('.portfolio-open');
+    const card = button?.closest('.portfolio-card');
     if (!card) return;
     const lightbox = $('#lightbox');
-    $('img', lightbox).src = $('img', card).src;
-    $('img', lightbox).alt = $('img', card).alt;
+    lightboxOpener = button;
+    $('img', lightbox).src = $('img', button).src;
+    $('img', lightbox).alt = card.querySelector('figcaption span').textContent;
     $('p', lightbox).textContent = $('figcaption span', card).textContent;
     lightbox.classList.add('is-open');
     lightbox.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+    $('.lightbox-close', lightbox).focus();
   });
   $('#lightbox').addEventListener('click', (event) => {
     if (event.target === $('#lightbox') || event.target.closest('.lightbox-close')) {
-      $('#lightbox').classList.remove('is-open');
-      $('#lightbox').setAttribute('aria-hidden', 'true');
+      closeLightbox();
     }
   });
 
+  $('#account-activity').addEventListener('click', (event) => { void handleAppointmentHistoryAction(event, false); });
+  $('#guest-appointment-list').addEventListener('click', (event) => { void handleAppointmentHistoryAction(event, true); });
+
+  $('#guest-booking-phone').addEventListener('input', () => {
+    if (guestVerifiedPhone && $('#guest-booking-phone').value.trim() !== guestVerifiedPhone) {
+      guestVerifiedPhone = '';
+      guestAppointments = [];
+      guestOrders = [];
+      $('#guest-appointment-list').innerHTML = '';
+      setMessage($('#guest-booking-verify'), '');
+    }
+  });
+  $('#request-guest-booking-code').addEventListener('click', async () => {
+    const form = $('#guest-booking-verify');
+    const phone = $('#guest-booking-phone').value.trim();
+    const button = $('#request-guest-booking-code');
+    if (!phone || !$('#guest-booking-phone').checkValidity()) {
+      $('#guest-booking-phone').focus();
+      return setMessage(form, 'شماره موبایل معتبر وارد کنید.', 'error');
+    }
+    button.disabled = true;
+    setMessage(form, 'در حال ارسال کد تأیید…');
+    try {
+      const result = await request('/api/booking/otp/request', { method: 'POST', body: JSON.stringify({ phone }) });
+      guestVerifiedPhone = '';
+      guestAppointments = [];
+      $('#guest-appointment-list').innerHTML = '';
+      setMessage(form, result.message, 'success');
+      $('#guest-booking-otp').focus();
+    } catch (error) { setMessage(form, error.message, 'error'); }
+    finally { button.disabled = false; }
+  });
+  $('#verify-guest-booking-code').addEventListener('click', async () => {
+    const form = $('#guest-booking-verify');
+    const button = $('#verify-guest-booking-code');
+    const phone = $('#guest-booking-phone').value.trim();
+    const code = normalizeDigits($('#guest-booking-otp').value.trim());
+    if (!phone || !$('#guest-booking-phone').checkValidity()) {
+      $('#guest-booking-phone').focus();
+      return setMessage(form, 'شماره موبایل معتبر وارد کنید.', 'error');
+    }
+    if (!/^\d{6}$/.test(code)) {
+      $('#guest-booking-otp').focus();
+      return setMessage(form, 'کد شش‌رقمی پیامک‌شده را وارد کنید.', 'error');
+    }
+    button.disabled = true;
+    setMessage(form, 'در حال تأیید شماره…');
+    try {
+      const result = await request('/api/booking/otp/verify', { method: 'POST', body: JSON.stringify({ phone, code }) });
+      guestVerifiedPhone = phone;
+      setMessage(form, result.message, 'success');
+      await loadGuestAppointments();
+    } catch (error) { setMessage(form, error.message, 'error'); }
+    finally { button.disabled = false; }
+  });
+
+  $('#product-search').addEventListener('input', (event) => {
+    productFilters.query = event.target.value;
+    visibleProductCount = 12;
+    renderProducts(productCatalog, false);
+  });
+  $('#product-stock-filter').addEventListener('change', (event) => {
+    productFilters.stock = event.target.value;
+    visibleProductCount = 12;
+    renderProducts(productCatalog, false);
+  });
+  $('#product-category-filter').addEventListener('change', (event) => {
+    productFilters.category = event.target.value;
+    visibleProductCount = 12;
+    renderProducts(productCatalog, false);
+  });
+  $('#product-favorites-filter').addEventListener('click', () => {
+    productFilters.favorites = !productFilters.favorites;
+    visibleProductCount = 12;
+    renderProducts(productCatalog, false);
+  });
+  $('#product-sort').addEventListener('change', (event) => {
+    productFilters.sort = event.target.value;
+    visibleProductCount = 12;
+    renderProducts(productCatalog, false);
+  });
+
   $('#product-grid').addEventListener('click', (event) => {
+    const favoriteButton = event.target.closest('[data-favorite-product]');
+    if (favoriteButton) {
+      if (toggleFavorite(favoriteButton.dataset.favoriteProduct) === null) {
+        toast('ذخیره‌ی علاقه‌مندی‌ها در این مرورگر ممکن نشد.');
+        return;
+      }
+      renderProducts(productCatalog, false);
+      return;
+    }
     const button = event.target.closest('[data-add-product]');
     if (!button) {
       const card = event.target.closest('.product-card');
@@ -523,6 +921,61 @@ function bindEvents() {
       setMessage(form, error.message, 'error');
     } finally { button.disabled = false; }
   });
+  $('#request-password-reset-code').addEventListener('click', async () => {
+    const form = $('#password-reset-form');
+    const phoneInput = $('#password-reset-phone');
+    const button = $('#request-password-reset-code');
+    if (!phoneInput.value.trim() || !phoneInput.checkValidity()) {
+      phoneInput.focus();
+      return setMessage(form, 'شماره موبایل معتبر وارد کنید.', 'error');
+    }
+    button.disabled = true;
+    setMessage(form, 'در حال ارسال کد بازیابی…');
+    try {
+      const result = await request('/api/auth/password/reset/request', {
+        method: 'POST',
+        body: JSON.stringify({ phone: phoneInput.value.trim() })
+      });
+      setMessage(form, result.message, 'success');
+      $('#password-reset-code').focus();
+    } catch (error) { setMessage(form, error.message, 'error'); }
+    finally { button.disabled = false; }
+  });
+  $('#password-reset-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = $('button[type="submit"]', form);
+    const values = Object.fromEntries(new FormData(form));
+    values.code = normalizeDigits(values.code);
+    button.disabled = true;
+    setMessage(form, 'در حال تغییر رمز عبور…');
+    try {
+      const result = await request('/api/auth/password/reset', { method: 'POST', body: JSON.stringify(values) });
+      const phone = values.phone;
+      form.reset();
+      $('#password-reset-phone').value = phone;
+      setMessage(form, result.message, 'success');
+      form.closest('details').open = false;
+      setAuthMode('login');
+    } catch (error) { setMessage(form, error.message, 'error'); }
+    finally { button.disabled = false; }
+  });
+  $('#change-password-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = $('button[type="submit"]', form);
+    button.disabled = true;
+    setMessage(form, 'در حال تغییر رمز عبور…');
+    try {
+      const result = await request('/api/auth/password', {
+        method: 'PATCH',
+        body: JSON.stringify(Object.fromEntries(new FormData(form)))
+      });
+      form.reset();
+      setMessage(form, result.message, 'success');
+    } catch (error) { setMessage(form, error.message, 'error'); }
+    finally { button.disabled = false; }
+  });
   $('#account-logout').addEventListener('click', async () => {
     const button = $('#account-logout');
     button.disabled = true;
@@ -554,6 +1007,32 @@ function bindEvents() {
       setMessage(form, error.message, 'error');
     } finally { button.disabled = false; }
   });
+  $('#return-request-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!returningOrderId) return setMessage(event.currentTarget, 'سفارش برای درخواست مرجوعی مشخص نیست.', 'error');
+    const form = event.currentTarget;
+    const button = $('button[type="submit"]', form);
+    button.disabled = true;
+    setMessage(form, 'در حال ثبت درخواست…');
+    try {
+      const result = await request(`/api/orders/${encodeURIComponent(returningOrderId)}/returns`, {
+        method: 'POST',
+        body: JSON.stringify(Object.fromEntries(new FormData(form)))
+      });
+      setMessage(form, result.message, 'success');
+      toast(result.message);
+      const wasGuest = returningGuest;
+      setTimeout(async () => {
+        closeModal($('#return-modal'));
+        returningOrderId = '';
+        returningGuest = false;
+        form.reset();
+        if (wasGuest) await loadGuestAppointments();
+        else await loadAccountActivity();
+      }, 1200);
+    } catch (error) { setMessage(form, error.message, 'error'); }
+    finally { button.disabled = false; }
+  });
 
   $('#booking-services').addEventListener('click', (event) => {
     const button = event.target.closest('[data-service-id]');
@@ -583,12 +1062,12 @@ function bindEvents() {
     $('#booking-date').value = day.dataset.date;
     renderSelectedDate();
     renderCalendar();
-    setBookingStep(1);
+    setBookingStep(reschedulingAppointmentId ? 2 : 1);
     setMessage($('#booking-form'), '');
     loadSlots();
   });
   $('[data-booking-back]').addEventListener('click', () => {
-    setBookingStep(bookingStep === 3 ? 2 : 1);
+    setBookingStep(bookingStep > 2 ? bookingStep - 1 : 1);
     if (bookingStep === 1) loadSlots();
   });
   $('#time-slots').addEventListener('click', (event) => {
@@ -597,8 +1076,61 @@ function bindEvents() {
     $$('.time-slot').forEach((slot) => slot.classList.toggle('is-selected', slot === button));
     selectedSlot = button.dataset.slot;
     $('#booking-form [name="startsAt"]').value = selectedSlot;
-    setBookingStep(2);
+    setBookingStep(reschedulingAppointmentId ? 3 : 2);
     setMessage($('#booking-form'), '');
+  });
+  $('#customer-phone').addEventListener('input', () => {
+    if (verifiedBookingPhone && $('#customer-phone').value !== verifiedBookingPhone) {
+      verifiedBookingPhone = '';
+      $('#booking-otp').value = '';
+      $('#verify-booking-code').disabled = false;
+      setMessage($('#booking-form'), 'شماره تغییر کرد؛ برای ادامه دوباره کد بگیرید.', 'error');
+    }
+  });
+  $('#request-booking-code').addEventListener('click', async () => {
+    const form = $('#booking-form');
+    const button = $('#request-booking-code');
+    const phone = $('#customer-phone').value.trim();
+    if (!phone || !$('#customer-phone').checkValidity()) {
+      $('#customer-phone').focus();
+      return setMessage(form, 'شماره موبایل معتبر وارد کنید.', 'error');
+    }
+    button.disabled = true;
+    setMessage(form, 'در حال ارسال کد تأیید…');
+    try {
+      const data = await request('/api/booking/otp/request', {
+        method: 'POST',
+        body: JSON.stringify({ phone })
+      });
+      verifiedBookingPhone = '';
+      setMessage(form, data.message, 'success');
+      $('#booking-otp').focus();
+    } catch (error) {
+      setMessage(form, error.message, 'error');
+    } finally { button.disabled = false; }
+  });
+  $('#verify-booking-code').addEventListener('click', async () => {
+    const form = $('#booking-form');
+    const button = $('#verify-booking-code');
+    const phone = $('#customer-phone').value.trim();
+    const code = normalizeDigits($('#booking-otp').value.trim());
+    if (!/^\d{6}$/.test(code)) {
+      $('#booking-otp').focus();
+      return setMessage(form, 'کد شش‌رقمی پیامک‌شده را وارد کنید.', 'error');
+    }
+    button.disabled = true;
+    setMessage(form, 'در حال تأیید شماره…');
+    try {
+      const data = await request('/api/booking/otp/verify', {
+        method: 'POST',
+        body: JSON.stringify({ phone, code })
+      });
+      verifiedBookingPhone = phone;
+      setMessage(form, data.message, 'success');
+      $('#booking-form button[type="submit"]').focus();
+    } catch (error) {
+      setMessage(form, error.message, 'error');
+    } finally { button.disabled = false; }
   });
   $('#booking-form').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -616,7 +1148,55 @@ function bindEvents() {
       $('#customer-name').focus();
       return;
     }
+    if (bookingStep === 3) {
+      if (reschedulingAppointmentId) {
+        if (!selectedSlot) {
+          setBookingStep(2);
+          return setMessage(form, 'یکی از زمان‌های جدید را انتخاب کنید.', 'error');
+        }
+        const button = $('button[type="submit"]', form);
+        button.disabled = true;
+        setMessage(form, 'در حال تغییر زمان نوبت…');
+        try {
+          const prefix = reschedulingGuest ? '/api/guest' : '/api/account';
+          const data = await request(`${prefix}/appointments/${encodeURIComponent(reschedulingAppointmentId)}/reschedule`, {
+            method: 'PATCH',
+            body: JSON.stringify({ startsAt: selectedSlot })
+          });
+          setMessage(form, data.message, 'success');
+          toast(data.message);
+          const wasGuest = reschedulingGuest;
+          setTimeout(async () => {
+            closeModal($('#booking-modal'));
+            form.reset();
+            reschedulingAppointmentId = '';
+            reschedulingGuest = false;
+            selectedServices.clear();
+            renderBookingSelection();
+            setBookingStep(1);
+            renderCalendar();
+            renderSelectedDate();
+            $('#time-slots').innerHTML = '<span class="field-hint">خدمت‌ها و تاریخ را انتخاب کنید.</span>';
+            if (wasGuest) await loadGuestAppointments();
+            else await loadAccountActivity();
+          }, 1600);
+        } catch (error) {
+          setMessage(form, error.message, 'error');
+          if (error.message.includes('زمان')) {
+            setBookingStep(2);
+            loadSlots();
+          }
+        } finally { button.disabled = false; }
+        return;
+      }
+      setBookingStep(4);
+      $('#request-booking-code').focus();
+      return;
+    }
     if (!selectedSlot) { setBookingStep(2); return setMessage(form, 'این زمان را دوباره انتخاب کنید.', 'error'); }
+    if (!verifiedBookingPhone || verifiedBookingPhone !== $('#customer-phone').value.trim()) {
+      return setMessage(form, 'برای ثبت نوبت، ابتدا شماره‌ی موبایل را تأیید کنید.', 'error');
+    }
     const button = $('button[type="submit"]', form);
     button.disabled = true;
     setMessage(form, 'در حال ثبت درخواست…');
@@ -635,6 +1215,7 @@ function bindEvents() {
       setTimeout(() => {
         closeModal($('#booking-modal'));
         form.reset();
+        verifiedBookingPhone = '';
         selectedServices.clear();
         renderBookingSelection();
         setBookingStep(1);
@@ -682,25 +1263,40 @@ function openRequestedCart() {
 
 async function initialize() {
   const welcome = $('#welcome-screen');
-  document.body.classList.add('welcome-active');
+  let showWelcome = Boolean(welcome);
+  try {
+    showWelcome = showWelcome && sessionStorage.getItem('ilnoiz-welcome-seen') !== '1';
+    if (showWelcome) sessionStorage.setItem('ilnoiz-welcome-seen', '1');
+  } catch (error) {
+    console.warn('Unable to remember the welcome screen state:', error);
+  }
+  showWelcome = showWelcome && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (showWelcome) document.body.classList.add('welcome-active');
+  else {
+    welcome?.remove();
+    document.body.classList.remove('welcome-active');
+  }
   const paymentResult = new URLSearchParams(location.search).get('payment');
   if (paymentResult === 'success') {
-    localStorage.removeItem(cartKey);
+    try { localStorage.removeItem(cartKey); }
+    catch (error) { console.error('Unable to clear the cart after payment:', error); }
     toast('پرداخت با موفقیت تأیید شد.');
   }
   if (paymentResult === 'failed') toast('پرداخت تأیید نشد؛ در صورت کسر وجه با پشتیبانی تماس بگیرید.');
   if (paymentResult === 'pending') toast('تأیید پرداخت از درگاه در دسترس نبود؛ وضعیت سفارش را از پشتیبانی پیگیری کنید.');
   if (paymentResult) history.replaceState(null, '', `${location.pathname}${location.hash}`);
-  setTimeout(() => {
-    welcome.classList.add('is-leaving');
-    const finishWelcome = () => {
-      welcome.remove();
-      document.body.classList.remove('welcome-active');
-      openRequestedCart();
-    };
-    welcome.addEventListener('animationend', finishWelcome, { once: true });
-    setTimeout(finishWelcome, 900);
-  }, 1850);
+  if (showWelcome) {
+    setTimeout(() => {
+      welcome.classList.add('is-leaving');
+      const finishWelcome = () => {
+        welcome.remove();
+        document.body.classList.remove('welcome-active');
+        openRequestedCart();
+      };
+      welcome.addEventListener('animationend', finishWelcome, { once: true });
+      setTimeout(finishWelcome, 600);
+    }, 450);
+  }
   const today = getPersianDateParts(new Date());
   visibleMonth = persianMonthStart(today.year, today.month);
   $('#calendar-weekdays').innerHTML = weekDays.map((day) => `<span>${day}</span>`).join('');

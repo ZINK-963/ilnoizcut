@@ -1,9 +1,18 @@
+import { resolveApiUrl, resolveAssetUrl } from './api-config.js';
+
 let csrfToken = '';
+const apiBaseUrl = window.ILNOIZ_CONFIG?.apiBaseUrl || '';
+
+export function assetUrl(value) {
+  return resolveAssetUrl(value, apiBaseUrl);
+}
 
 export async function initializeCsrf() {
-  const result = await fetch('/api/csrf', { credentials: 'same-origin' });
-  if (!result.ok) throw new Error('ارتباط با سرور برقرار نشد.');
-  csrfToken = (await result.json()).token;
+  const result = await fetch(resolveApiUrl('/api/csrf', apiBaseUrl), { credentials: 'include' });
+  const data = await result.json().catch(() => ({}));
+  if (!result.ok) throw new Error(data.error || `ارتباط با سرور برقرار نشد (${result.status}).`);
+  if (typeof data.token !== 'string' || !data.token) throw new Error('پاسخ امنیتی سرور معتبر نیست.');
+  csrfToken = data.token;
   return csrfToken;
 }
 
@@ -14,9 +23,9 @@ export async function request(url, options = {}) {
     if (!csrfToken) await initializeCsrf();
     headers.set('X-CSRF-Token', csrfToken);
   }
-  const response = await fetch(url, { ...options, headers, credentials: 'same-origin' });
+  const response = await fetch(resolveApiUrl(url, apiBaseUrl), { ...options, headers, credentials: 'include' });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'درخواست انجام نشد.');
+  if (!response.ok) throw new Error(data.error || `درخواست انجام نشد (${response.status}).`);
   if (data.csrfToken) csrfToken = data.csrfToken;
   return data;
 }

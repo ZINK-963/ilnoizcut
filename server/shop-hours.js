@@ -43,11 +43,16 @@ function dayHours(shop, key, weekday) {
 export async function getShop() {
   const setting = await Setting.findOne({ key: 'shop' }).lean();
   const shop = setting?.value || {};
+  const hasConfiguredHours = shop.scheduleConfigured || Object.keys(shop.hours || {}).length > 0;
   return {
     ...shop,
     name: shop.name || 'ILNOIZ /CUT',
     timezone: shop.timezone || 'Asia/Tehran',
-    hours: shop.scheduleConfigured || Object.keys(shop.hours || {}).length ? shop.hours || {} : DEFAULT_HOURS,
+    hours: hasConfiguredHours ? shop.hours || {} : {},
+    scheduleConfigured: Boolean(hasConfiguredHours),
+    shippingConfigured: Boolean(shop.shippingConfigured),
+    shippingFee: Number.isSafeInteger(shop.shippingFee) && shop.shippingFee >= 0 ? shop.shippingFee : null,
+    shippingPolicy: typeof shop.shippingPolicy === 'string' ? shop.shippingPolicy : '',
     holidays: shop.holidays || [],
     manualStatus: shop.manualStatus || 'auto'
   };

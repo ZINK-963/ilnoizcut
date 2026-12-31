@@ -1,14 +1,30 @@
-import { escapeHtml, formatPrice, request } from './api.js';
-import { demoProducts } from './demo-content.js';
+import { assetUrl, formatPrice, request } from './api.js';
+import { readFavorites, toggleFavorite } from './favorites.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const cartKey = 'jjcut-cart';
+const productCategories = {
+  haircare: 'مراقبت مو',
+  styling: 'حالت‌دهنده',
+  beard: 'مراقبت ریش',
+  tools: 'ابزار',
+  accessories: 'اکسسوری',
+  other: 'سایر'
+};
 
 function showProduct(product) {
+  const description = product.description || 'محصول منتخب برای روتین آراستگی شما.';
   document.title = `${product.name} | ILNOIZ /CUT`;
   $('#product-breadcrumb-name').textContent = product.name;
   $('#product-name').textContent = product.name;
-  $('#product-description').textContent = product.description || 'محصول منتخب برای روتین آراستگی شما.';
+  $('#product-description').textContent = description;
+  $('#product-category').textContent = productCategories[product.category] || productCategories.other;
+  const specifications = $('#product-specifications');
+  specifications.textContent = product.specifications || '';
+  specifications.hidden = !product.specifications?.trim();
+  $('meta[name="description"]').content = description;
+  $('meta[property="og:title"]').content = `${product.name} | ILNOIZ /CUT`;
+  $('meta[property="og:description"]').content = description;
   $('#product-price').textContent = Number(product.price) > 0 ? formatPrice(product.price) : 'قیمت با استعلام';
   $('#product-stock').textContent = product.stock > 0
     ? `موجود · ${new Intl.NumberFormat('fa-IR').format(product.stock)} عدد`
@@ -19,15 +35,54 @@ function showProduct(product) {
     : 'قیمت و موجودی این محصول هنوز برای فروش آنلاین تنظیم نشده است.';
 
   const image = $('#product-image');
-  if (typeof product.image === 'string'
-    && (/^https:\/\//i.test(product.image) || /^\/uploads\/[a-zA-Z0-9-]+\.(?:jpe?g|png|webp)$/i.test(product.image))) {
-    image.src = product.image;
+  const productImageUrl = assetUrl(product.image);
+  if (productImageUrl) {
+    image.src = productImageUrl;
     image.alt = product.name;
+    $('meta[property="og:image"]').content = productImageUrl;
   } else {
     image.hidden = true;
   }
+  const priceInRials = Number(product.price) * 10;
+  const productSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description,
+    ...(productImageUrl ? { image: productImageUrl } : {}),
+    ...(Number.isSafeInteger(priceInRials) && priceInRials > 0 ? {
+      offers: {
+        '@type': 'Offer',
+        price: String(priceInRials),
+        priceCurrency: 'IRR',
+        availability: Number(product.stock) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        url: location.href
+      }
+    } : {})
+  };
+  const schema = document.createElement('script');
+  schema.type = 'application/ld+json';
+  schema.textContent = JSON.stringify(productSchema);
+  document.head.append(schema);
 
   const addButton = $('#product-add');
+  const favoriteButton = $('#product-favorite');
+  favoriteButton.disabled = false;
+  const updateFavoriteButton = () => {
+    const favorite = readFavorites().has(product._id);
+    favoriteButton.setAttribute('aria-pressed', String(favorite));
+    favoriteButton.textContent = favorite ? 'حذف از علاقه‌مندی‌ها ♥' : 'افزودن به علاقه‌مندی‌ها ♡';
+  };
+  updateFavoriteButton();
+  favoriteButton.addEventListener('click', () => {
+    if (toggleFavorite(product._id) === null) {
+      $('#toast').textContent = 'ذخیره‌ی علاقه‌مندی‌ها در این مرورگر ممکن نشد.';
+      $('#toast').classList.add('is-visible');
+      setTimeout(() => $('#toast').classList.remove('is-visible'), 3000);
+      return;
+    }
+    updateFavoriteButton();
+  });
   const available = Number(product.stock) > 0 && Number(product.price) > 0;
   addButton.disabled = !available;
   $('span', addButton).textContent = available ? 'افزودن به سبد خرید' : 'در حال حاضر قابل سفارش نیست';
@@ -57,8 +112,6 @@ function showProduct(product) {
 
 async function initialize() {
   const productId = new URLSearchParams(location.search).get('id');
-  const localDemo = demoProducts.find((item) => item._id === productId);
-  let product = localDemo;
   if (!productId) {
     $('#product-detail').hidden = true;
     $('#product-not-found').hidden = false;
@@ -68,23 +121,17 @@ async function initialize() {
 
   try {
     const data = await request('/api/public');
-    product = data.products.find((item) => String(item._id) === productId) || localDemo;
+    const product = data.products.find((item) => String(item._id) === productId);
+    if (product) return showProduct(product);
   } catch (error) {
-    if (!localDemo) {
-      console.error('Unable to load product details:', error);
-      $('#product-detail').hidden = true;
-      $('#product-not-found').hidden = false;
-      $('#product-not-found').firstChild.textContent = 'جزئیات محصول در دسترس نیست؛ اتصال سرور را بررسی کنید. ';
-      return;
-    }
-  }
-
-  if (!product) {
+    console.error('Unable to load product details:', error);
     $('#product-detail').hidden = true;
     $('#product-not-found').hidden = false;
+    $('#product-not-found').firstChild.textContent = 'جزئیات محصول در دسترس نیست؛ سامانه‌ی فروش را بررسی کنید. ';
     return;
   }
-  showProduct(product);
+  $('#product-detail').hidden = true;
+  $('#product-not-found').hidden = false;
 }
 
 initialize();

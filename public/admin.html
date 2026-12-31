@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./admin.css">
+  <script src="./runtime-config.js"></script>
   <script type="module" src="./js/admin.js"></script>
 </head>
 <body>
@@ -71,7 +72,11 @@
       <section class="admin-page" id="page-products">
         <div class="admin-card"><p class="eyebrow">PRODUCT CATALOG</p><h2 id="product-form-title">افزودن محصول</h2>
           <form id="product-form" class="editor-form"><input type="hidden" name="id"><label>نام محصول<input name="name" maxlength="120" required></label>
-            <label>شرح<textarea name="description" rows="2" maxlength="500"></textarea></label><label>نشانی تصویر (اختیاری)<input name="image" type="url" maxlength="500"></label>
+            <label>دسته‌بندی<select name="category"><option value="haircare">مراقبت مو</option><option value="styling">حالت‌دهنده</option><option value="beard">مراقبت ریش</option><option value="tools">ابزار</option><option value="accessories">اکسسوری</option><option value="other">سایر</option></select></label>
+            <label>شرح<textarea name="description" rows="2" maxlength="500"></textarea></label>
+            <label>مشخصات محصول<textarea name="specifications" rows="3" maxlength="1000" placeholder="هر ویژگی را در یک خط بنویسید"></textarea></label>
+            <label>نشانی تصویر (اختیاری)<input name="image" type="url" maxlength="500"></label>
+            <label class="file-label">بارگذاری تصویر JPG، PNG یا WebP (حداکثر ۸ مگابایت)<input name="upload" type="file" accept="image/jpeg,image/png,image/webp"></label>
             <div class="form-pair"><label>قیمت (تومان)<input name="price" type="number" min="0" step="1000" required></label><label>موجودی<input name="stock" type="number" min="0" step="1" required></label></div>
             <div class="form-actions"><button class="button button-gold" type="submit">ذخیره محصول</button><button class="button button-outline cancel-edit" type="button" hidden>انصراف</button></div><p class="admin-message"></p>
           </form>
@@ -100,9 +105,18 @@
             <label>نشانی<input name="address" maxlength="300"></label>
             <div class="form-pair"><label>اینستاگرام (نشانی کامل)<input name="instagram" type="url" maxlength="160"></label><label>تلگرام (نشانی کامل)<input name="telegram" type="url" maxlength="160"></label></div>
             <div class="form-pair"><label>یوتیوب (نشانی کامل)<input name="youtube" type="url" maxlength="160"></label><label>نشانی نقشه<input name="mapUrl" type="url" maxlength="500"></label></div>
+            <h3 class="hours-heading">شرایط ارسال فروشگاه</h3>
+            <p class="settings-intro">برای فعال‌کردن پرداخت، هزینه‌ی واقعی و روش ارسال را وارد و گزینه را فعال کنید. اطلاعات ارسال از این فرم ساخته نمی‌شود.</p>
+            <label><input name="shippingConfigured" type="checkbox"> هزینه و روش ارسال برای مشتریان تنظیم شده است</label>
+            <div class="form-pair"><label>هزینه ارسال (تومان؛ صفر برای ارسال رایگان)<input name="shippingFee" type="number" min="0" step="1"></label><label>روش و بازه‌ی ارسال<textarea name="shippingPolicy" rows="2" maxlength="500"></textarea></label></div>
+            <h3 class="hours-heading">اطلاعات و سیاست‌های مشتریان</h3>
+            <p class="settings-intro">متن واقعی سیاست‌ها را ثبت کنید؛ متن خالی برای مشتری با وضعیت «ثبت نشده» نمایش داده می‌شود.</p>
+            <label>حریم خصوصی<textarea name="privacyPolicy" rows="4" maxlength="5000"></textarea></label>
+            <label>شرایط استفاده و پرداخت<textarea name="termsPolicy" rows="4" maxlength="5000"></textarea></label>
+            <label>مرجوعی و بازپرداخت<textarea name="returnsPolicy" rows="4" maxlength="5000"></textarea></label><p class="settings-intro">درخواست مرجوعی تا ثبت این سیاست غیرفعال است؛ همه‌ی درخواست‌ها دستی بررسی می‌شوند و بازپرداخت خودکار انجام نمی‌شود.</p>
             <div class="form-pair"><label>منطقه زمانی (IANA)<input name="timezone" value="Asia/Tehran" maxlength="80" required></label>
               <label>وضعیت دستی فروشگاه<select name="manualStatus"><option value="auto">خودکار بر اساس ساعت کاری</option><option value="open">همیشه باز (دستی)</option><option value="closed">تعطیل (دستی)</option></select></label></div>
-            <h3 class="hours-heading">برنامه‌ی هفتگی</h3><p class="settings-intro">دو بازه‌ی روزانه قابل تنظیم است؛ ساعت‌های پیش‌فرض ۸ تا ۱۳ و ۱۶ تا ۲۰ هستند و جمعه تعطیل است.</p><div class="hours-grid" id="hours-grid"></div>
+            <h3 class="hours-heading">برنامه‌ی هفتگی</h3><p class="settings-intro">ساعت‌های واقعی هر روز را ثبت کنید؛ تا زمان تنظیم، نوبت آنلاین غیرفعال است.</p><div class="hours-grid" id="hours-grid"></div>
             <label>تعطیلی‌های ویژه <small>هر خط: تاریخ به شکل YYYY-MM-DD، سپس | و توضیح دلخواه</small><textarea name="holidays" rows="4" placeholder="2026-03-21 | تعطیلات نوروز"></textarea></label>
             <div class="form-actions"><button class="button button-gold" type="submit">ذخیره تنظیمات</button></div><p class="admin-message"></p>
           </form>

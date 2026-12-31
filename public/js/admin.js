@@ -1,9 +1,13 @@
-import { escapeHtml, formatDate, formatPrice, initializeCsrf, request } from './api.js';
+import { assetUrl, escapeHtml, formatDate, formatPrice, initializeCsrf, request } from './api.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const dayLabels = { sun: 'یکشنبه', mon: 'دوشنبه', tue: 'سه‌شنبه', wed: 'چهارشنبه', thu: 'پنجشنبه', fri: 'جمعه', sat: 'شنبه' };
 const dayOrder = Object.keys(dayLabels);
+const productCategoryNames = {
+  haircare: 'مراقبت مو', styling: 'حالت‌دهنده', beard: 'مراقبت ریش',
+  tools: 'ابزار', accessories: 'اکسسوری', other: 'سایر'
+};
 const statusNames = { pending: 'در انتظار', approved: 'تأیید شده', cancelled: 'لغو شده', completed: 'تکمیل شده' };
 const orderStatusNames = {
   payment_pending: 'در انتظار پرداخت',
@@ -12,8 +16,16 @@ const orderStatusNames = {
   payment_failed: 'پرداخت ناموفق',
   expired: 'مهلت پرداخت تمام‌شده'
 };
+const returnStatusNames = {
+  requested: 'در انتظار بررسی',
+  approved: 'در انتظار ارسال برگشت',
+  rejected: 'رد شده',
+  received: 'محصول برگشتی دریافت شد',
+  closed: 'بسته‌شده'
+};
 let data = null;
 let activePage = 'overview';
+const pagination = { appointments: 1, orders: 1 };
 let toastTimer;
 
 function message(node, text, success = false) {
@@ -52,23 +64,46 @@ function renderAppointments(items, limit = Infinity) {
 
 function renderOrders(items) {
   if (!items.length) return empty('هنوز سفارشی ثبت نشده است.');
-  return items.map((order) => `<article class="admin-row">
-    <div><div class="row-title">${escapeHtml(order.customerName)} · ${escapeHtml(order.phone)}</div>
-      <div class="row-sub">${order.items.map((item) => `${escapeHtml(item.name)} × ${new Intl.NumberFormat('fa-IR').format(item.quantity)}`).join('، ')}</div>
-      <div class="row-sub">${escapeHtml(order.address)}</div>
-      ${order.referenceId ? `<div class="row-sub">کد پیگیری پرداخت: ${escapeHtml(order.referenceId)}</div>` : ''}
-    </div>
-    <span class="row-price">${price(order.totalPrice)}</span>
-    <span class="status-pill ${order.status === 'paid' ? 'approved' : order.status === 'payment_pending' ? 'pending' : ''}">${orderStatusNames[order.status] || 'نامشخص'}</span>
-    <span class="row-meta">${localDate(order.createdAt, data.shop.timezone)}</span>
-    <div class="row-actions">${order.status === 'paid' ? `<button class="action-button approve" data-order-fulfilled data-id="${order._id}">ثبت تحویل سفارش</button>` : ''}</div>
-  </article>`).join('');
+  return items.map((order) => {
+    const request = order.returnRequest;
+    const returnActions = request?.status === 'requested'
+      ? `<button class="action-button approve" data-return-status="approved" data-id="${request.id}">تأیید درخواست</button><button class="action-button danger" data-return-status="rejected" data-id="${request.id}">رد درخواست</button>`
+      : request?.status === 'approved'
+        ? `<button class="action-button approve" data-return-status="received" data-id="${request.id}">ثبت دریافت</button><button class="action-button" data-return-status="closed" data-id="${request.id}">بستن درخواست</button>`
+        : request?.status === 'received'
+          ? `<button class="action-button" data-return-status="closed" data-id="${request.id}">بستن درخواست</button>`
+          : '';
+    return `<article class="admin-row">
+      <div><div class="row-title">${escapeHtml(order.customerName)} · ${escapeHtml(order.phone)}</div>
+        <div class="row-sub">${order.items.map((item) => `${escapeHtml(item.name)} × ${new Intl.NumberFormat('fa-IR').format(item.quantity)}`).join('، ')}</div>
+        <div class="row-sub">${escapeHtml(order.address)}</div>
+        <div class="row-sub">هزینه‌ی ارسال: ${price(order.shippingFee ?? 0)}</div>
+        ${order.referenceId ? `<div class="row-sub">کد پیگیری پرداخت: ${escapeHtml(order.referenceId)}</div>` : ''}
+      </div>
+      <span class="row-price">${price(order.totalPrice)}</span>
+      <span class="status-pill ${order.status === 'paid' ? 'approved' : order.status === 'payment_pending' ? 'pending' : ''}">${orderStatusNames[order.status] || 'نامشخص'}</span>
+      <span class="row-meta">${localDate(order.createdAt, data.shop.timezone)}</span>
+      <div class="row-actions">${order.status === 'paid' ? `<button class="action-button approve" data-order-fulfilled data-id="${order._id}">ثبت تحویل سفارش</button>` : ''}</div>
+      ${request ? `<div class="return-request-row"><strong>درخواست مرجوعی · ${returnStatusNames[request.status] || 'نامشخص'}</strong><p>${escapeHtml(request.reason)}</p><div class="row-actions">${returnActions}</div><small>${localDate(request.createdAt, data.shop.timezone)}</small></div>` : ''}
+    </article>`;
+  }).join('');
+}
+
+function renderPagination(collection) {
+  const page = data.pagination?.[collection];
+  if (!page) return '';
+  const label = collection === 'appointments' ? 'نوبت‌ها' : 'سفارش‌ها';
+  return `<nav class="admin-pagination" aria-label="صفحه‌بندی ${label}">
+    <button type="button" data-admin-page="${collection}" data-page="-1" ${page.page <= 1 ? 'disabled' : ''}>صفحه‌ی قبل</button>
+    <span>صفحه‌ی ${new Intl.NumberFormat('fa-IR').format(page.page)} از ${new Intl.NumberFormat('fa-IR').format(page.pages)} · ${new Intl.NumberFormat('fa-IR').format(page.total)} مورد</span>
+    <button type="button" data-admin-page="${collection}" data-page="1" ${page.page >= page.pages ? 'disabled' : ''}>صفحه‌ی بعد</button>
+  </nav>`;
 }
 
 function renderResourceList(kind, items) {
   if (!items.length) return empty('موردی ثبت نشده است.');
   if (kind === 'portfolio') return `<div class="admin-records">${items.map((item) => `
-    <article class="record-card">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" loading="lazy">` : ''}
+    <article class="record-card">${assetUrl(item.image) ? `<img src="${escapeHtml(assetUrl(item.image))}" alt="${escapeHtml(item.title)}" loading="lazy">` : ''}
       <div class="row-title">${escapeHtml(item.title)}</div><div class="row-sub">${escapeHtml(item.category)}</div>
       <div class="row-actions"><button class="action-button" data-edit="${kind}" data-id="${item._id}">ویرایش</button><button class="action-button danger" data-delete="${kind}" data-id="${item._id}">حذف</button></div>
     </article>`).join('')}</div>`;
@@ -76,7 +111,7 @@ function renderResourceList(kind, items) {
     const title = kind === 'services' ? item.name : item.name;
     const sub = kind === 'services'
       ? `${new Intl.NumberFormat('fa-IR').format(item.duration)} دقیقه · ${item.description || 'بدون توضیحات'}`
-      : `${new Intl.NumberFormat('fa-IR').format(item.stock)} عدد موجود · ${item.description || 'بدون توضیحات'}`;
+      : `${new Intl.NumberFormat('fa-IR').format(item.stock)} عدد موجود · ${productCategoryNames[item.category] || productCategoryNames.other} · ${item.description || 'بدون توضیحات'}${item.specifications ? ` · ${item.specifications}` : ''}`;
     return `<article class="admin-row"><div><div class="row-title">${escapeHtml(title)}</div><div class="row-sub">${escapeHtml(sub)}</div></div>
       <span class="row-price">${price(item.price)}</span><span class="row-meta">${item.active === false ? 'غیرفعال' : 'فعال'}</span>
       <div class="row-actions"><button class="action-button" data-edit="${kind}" data-id="${item._id}">ویرایش</button><button class="action-button danger" data-delete="${kind}" data-id="${item._id}">حذف</button></div>
@@ -107,9 +142,13 @@ function renderSettings(shop) {
       <label><input type="checkbox" name="closed" ${closed ? 'checked' : ''}> تعطیل</label></div>`;
   }).join('');
   const form = $('#settings-form');
-  for (const key of ['name', 'phone', 'address', 'instagram', 'telegram', 'youtube', 'mapUrl', 'timezone', 'manualStatus']) {
+  for (const key of ['name', 'phone', 'address', 'instagram', 'telegram', 'youtube', 'mapUrl', 'timezone', 'manualStatus', 'shippingPolicy', 'privacyPolicy', 'termsPolicy', 'returnsPolicy']) {
     form.elements[key].value = shop[key] || (key === 'timezone' ? 'Asia/Tehran' : key === 'manualStatus' ? 'auto' : '');
   }
+  form.elements.shippingConfigured.checked = Boolean(shop.shippingConfigured);
+  form.elements.shippingFee.value = shop.shippingFee ?? '';
+  form.elements.shippingFee.required = Boolean(shop.shippingConfigured);
+  form.elements.shippingPolicy.required = Boolean(shop.shippingConfigured);
   form.elements.holidays.value = (shop.holidays || []).map((holiday) => `${holiday.date} | ${holiday.label || 'تعطیل'}`).join('\n');
 }
 
@@ -126,9 +165,9 @@ function render() {
     ? intervals.map(({ open, close }) => `${open} تا ${close}`).join(' · ')
     : 'ساعت کاری امروز تنظیم نشده';
   $('#pending-count').textContent = data.stats.pending ? new Intl.NumberFormat('fa-IR').format(data.stats.pending) : '';
-  $('#recent-appointments').innerHTML = renderAppointments(data.appointments, 5);
-  $('#appointments-list').innerHTML = renderAppointments(data.appointments);
-  $('#orders-list').innerHTML = renderOrders(data.orders);
+  $('#recent-appointments').innerHTML = renderAppointments(data.recentAppointments || data.appointments, 5);
+  $('#appointments-list').innerHTML = `${renderAppointments(data.appointments)}${renderPagination('appointments')}`;
+  $('#orders-list').innerHTML = `${renderOrders(data.orders)}${renderPagination('orders')}`;
   $('#services-list').innerHTML = renderResourceList('services', data.services);
   $('#products-list').innerHTML = renderResourceList('products', data.products);
   $('#portfolio-list').innerHTML = renderResourceList('portfolio', data.portfolio);
@@ -137,8 +176,14 @@ function render() {
 }
 
 async function loadData() {
-  const result = await request('/api/admin/data');
+  const params = new URLSearchParams({
+    appointmentsPage: String(pagination.appointments),
+    ordersPage: String(pagination.orders)
+  });
+  const result = await request(`/api/admin/data?${params}`);
   data = result;
+  pagination.appointments = result.pagination.appointments.page;
+  pagination.orders = result.pagination.orders.page;
   render();
 }
 function showPage(page) {
@@ -181,10 +226,10 @@ function bindEditor(formId, kind, titleId, addTitle) {
       const values = Object.fromEntries(new FormData(form));
       delete values.id;
       delete values.upload;
-      if (kind === 'portfolio' && form.elements.upload.files[0]) {
+      if (form.elements.upload?.files[0]) {
         const upload = new FormData();
         upload.append('image', form.elements.upload.files[0]);
-        const result = await request('/api/admin/portfolio/upload', { method: 'POST', body: upload });
+        const result = await request('/api/admin/images/upload', { method: 'POST', body: upload });
         values.image = result.image;
       }
       if (kind === 'services') {
@@ -219,7 +264,7 @@ function editRecord(kind, id) {
   showPage(kind);
   const form = document.getElementById(config.form);
   form.elements.id.value = id;
-  for (const key of ['name', 'description', 'duration', 'price', 'stock', 'image', 'title', 'category']) {
+  for (const key of ['name', 'description', 'specifications', 'duration', 'price', 'stock', 'image', 'title', 'category']) {
     if (form.elements[key]) form.elements[key].value = record[key] ?? '';
   }
   $(config.title).textContent = config.text;
@@ -263,6 +308,15 @@ function bindEvents() {
   bindEditor('product-form', 'products', 'product-form-title', 'افزودن محصول');
   bindEditor('portfolio-form', 'portfolio', 'portfolio-form-title', 'افزودن نمونه‌کار');
   document.addEventListener('click', async (event) => {
+    const pageButton = event.target.closest('[data-admin-page]');
+    if (pageButton) {
+      const collection = pageButton.dataset.adminPage;
+      if (!['appointments', 'orders'].includes(collection)) return;
+      pagination[collection] = Number(data.pagination[collection].page) + Number(pageButton.dataset.page);
+      try { await loadData(); }
+      catch (error) { message($('#global-message'), error.message); }
+      return;
+    }
     const edit = event.target.closest('[data-edit]');
     if (edit) { editRecord(edit.dataset.edit, edit.dataset.id); return; }
     const remove = event.target.closest('[data-delete]');
@@ -300,6 +354,17 @@ function bindEvents() {
       } catch (error) { message($('#global-message'), error.message); }
       return;
     }
+    const returnRequest = event.target.closest('[data-return-status]');
+    if (returnRequest) {
+      try {
+        await request(`/api/admin/return-requests/${encodeURIComponent(returnRequest.dataset.id)}`, {
+          method: 'PATCH', body: JSON.stringify({ status: returnRequest.dataset.returnStatus })
+        });
+        await loadData();
+        notify('وضعیت درخواست مرجوعی به‌روز شد.');
+      } catch (error) { message($('#global-message'), error.message); }
+      return;
+    }
     const order = event.target.closest('[data-order-fulfilled]');
     if (order) {
       try {
@@ -316,6 +381,10 @@ function bindEvents() {
     const row = event.target.closest('.hour-row');
     if (!row || event.target.name !== 'closed') return;
     row.querySelectorAll('input[type="time"]').forEach((input) => { input.disabled = event.target.checked; });
+  });
+  $('#settings-form').elements.shippingConfigured.addEventListener('change', (event) => {
+    $('#settings-form').elements.shippingFee.required = event.target.checked;
+    $('#settings-form').elements.shippingPolicy.required = event.target.checked;
   });
   $('#settings-form').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -343,6 +412,9 @@ function bindEvents() {
       const body = Object.fromEntries(new FormData(form));
       body.hours = hours;
       body.holidays = holidays;
+      body.shippingConfigured = form.elements.shippingConfigured.checked;
+      body.shippingFee = form.elements.shippingFee.value === '' ? null : Number(form.elements.shippingFee.value);
+      body.shippingPolicy = form.elements.shippingPolicy.value;
       await request('/api/admin/settings', { method: 'PUT', body: JSON.stringify(body) });
       message(status, 'تنظیمات ذخیره شد.', true);
       await loadData();

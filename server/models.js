@@ -14,9 +14,12 @@ const serviceSchema = new Schema({
 const productSchema = new Schema({
   name: { type: String, required: true, trim: true, maxlength: 120 },
   description: { type: String, default: '', maxlength: 500 },
+  specifications: { type: String, default: '', maxlength: 1000 },
+  category: { type: String, enum: ['haircare', 'styling', 'beard', 'tools', 'accessories', 'other'], default: 'other' },
   price: { type: Number, required: true, min: 0 },
   image: { type: String, default: '' },
   stock: { type: Number, default: 0, min: 0 },
+  isDemo: { type: Boolean, default: false },
   active: { type: Boolean, default: true }
 }, { timestamps: true });
 
@@ -45,6 +48,7 @@ const appointmentServiceSchema = new Schema({
 }, { _id: false });
 
 const appointmentSchema = new Schema({
+  customer: { type: Schema.Types.ObjectId, ref: 'Customer', index: true },
   customerName: { type: String, required: true, trim: true, maxlength: 100 },
   phone: { type: String, required: true, trim: true, maxlength: 20 },
   service: { type: Schema.Types.ObjectId, ref: 'Service', required: true },
@@ -55,7 +59,7 @@ const appointmentSchema = new Schema({
   endsAt: { type: Date, required: true },
   status: { type: String, enum: ['pending', 'approved', 'cancelled', 'completed'], default: 'pending' }
 }, { timestamps: true });
-appointmentSchema.index({ startsAt: 1 });
+appointmentSchema.index({ startsAt: -1, _id: -1 });
 
 const slotLockSchema = new Schema({
   slot: { type: Date, required: true, unique: true },
@@ -91,6 +95,7 @@ const orderSchema = new Schema({
   phone: { type: String, required: true, trim: true, maxlength: 20 },
   address: { type: String, required: true, trim: true, maxlength: 500 },
   items: { type: [orderItemSchema], required: true },
+  shippingFee: { type: Number, required: true, min: 0, default: 0 },
   totalPrice: { type: Number, required: true, min: 1 },
   status: {
     type: String,
@@ -103,6 +108,17 @@ const orderSchema = new Schema({
   reservationExpiresAt: { type: Date, required: true }
 }, { timestamps: true });
 orderSchema.index({ status: 1, reservationExpiresAt: 1 });
+orderSchema.index({ createdAt: -1, _id: -1 });
+
+const returnRequestSchema = new Schema({
+  order: { type: Schema.Types.ObjectId, ref: 'Order', required: true, unique: true },
+  customer: { type: Schema.Types.ObjectId, ref: 'Customer' },
+  customerName: { type: String, required: true, trim: true, maxlength: 100 },
+  phone: { type: String, required: true, trim: true, maxlength: 20 },
+  reason: { type: String, required: true, trim: true, maxlength: 800 },
+  status: { type: String, enum: ['requested', 'approved', 'rejected', 'received', 'closed'], default: 'requested' },
+  reviewedAt: { type: Date }
+}, { timestamps: true });
 
 export const Service = model('Service', serviceSchema);
 export const Product = model('Product', productSchema);
@@ -114,3 +130,4 @@ export const Setting = model('Setting', settingSchema);
 export const Admin = model('Admin', adminSchema);
 export const Customer = model('Customer', customerSchema);
 export const Order = model('Order', orderSchema);
+export const ReturnRequest = model('ReturnRequest', returnRequestSchema);
