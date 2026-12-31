@@ -4,12 +4,20 @@ Vanilla JavaScript, responsive Persian RTL barber shop website with a Node.js/Ex
 
 ## Run locally
 
+### Front-end demo (no server or database)
+
+Open `public/index.html` with VS Code Live Server, or use the GitHub Pages site. With the default `demoMode: true` in `public/runtime-config.js`, the site runs entirely in the browser: products, accounts, booking, reviews, checkout, order returns, policies, and the admin console use clearly labeled sample data saved to that browser's local storage. No API, MongoDB, SMS, or payment gateway is contacted. The test OTP is `123456`; the demo admin login is `demo@ilnoiz.local` / `ilnoiz-demo`. The demo banner's reset button clears the local demo data, cart, and favorites.
+
+To use the backend on the same origin, set `demoMode: false` in `public/runtime-config.js`. To use an API on another origin, configure its HTTPS origin as `apiBaseUrl`; a configured API URL always disables demo mode.
+
+### Backend mode
+
 1. Install Node.js 20.19+ and run MongoDB locally, or provide a MongoDB connection string.
 2. Copy `.env.example` to `.env`. Set `MONGODB_URI`, a long random `SESSION_SECRET`, and `ADMIN_EMAIL` / `ADMIN_PASSWORD` before starting.
-3. Run `npm install`, then `npm start`.
+3. Set `demoMode: false` for same-origin development, then run `npm install` and `npm start`.
 4. Open `http://localhost:3000`. The administrator console is at `http://localhost:3000/admin`.
 
-The first configured admin account is created on the initial server startup. To enable online bookings, sign in and configure the shop timezone and weekly hours under **تنظیمات و ساعت کاری**. Empty hours mean closed. Add the actual contact details, prices, inventory, portfolio images, and holiday schedule in their respective management screens. The application does not publish sample products, portfolio images, or reviews; only real business content entered by an administrator is shown.
+The first configured admin account is created on the initial server startup. To enable online bookings, sign in and configure the shop timezone and weekly hours under **تنظیمات و ساعت کاری**. Empty hours mean closed. Add the actual contact details, prices, inventory, portfolio images, and holiday schedule in their respective management screens. Demo products and gallery images are only used in browser demo mode and are explicitly labeled as samples.
 
 ## Customer accounts, checkout, and notifications
 
@@ -19,27 +27,20 @@ The first configured admin account is created on the initial server startup. To 
 - Guests can use SMS verification to view, cancel, or reschedule appointments and view orders for their phone number. Product categories and specifications are managed in the admin console; favorites are stored only in the visitor's browser.
 - Order returns can be requested for paid or fulfilled orders only after the real returns policy is entered in settings. Every request requires manual admin review; the system never issues an automatic refund.
 - `PUBLIC_BASE_URL` must be the public origin that can receive the Zarinpal callback. For VS Code Live Server, use its origin (for example `http://127.0.0.1:5500`) rather than the Express origin; production must use the HTTPS website origin.
-- Actual payments, SMS, bookings, accounts, and catalog data require the Express API, MongoDB, and valid service credentials. The static-only page intentionally disables live time selection.
+- Actual payments, SMS, bookings, accounts, and catalog data in backend mode require the Express API, MongoDB, and valid service credentials. Browser demo mode uses local-only records and never sends a real SMS, payment, or order.
 
 ## Use VS Code Live Server
 
-The workspace Live Server root is the workspace folder and proxies `/api` to the Express server on port 3000. Open the workspace `index.html` (which redirects to `public/index.html`) or open `public/index.html` directly with Live Server. If Live Server was already running when workspace settings changed, stop and start it again. Without the API server and MongoDB, the static page loads but booking and database-backed sections cannot work.
+Open `public/index.html` directly with Live Server for the browser-only demo. If you want to test against the Express backend instead, set `demoMode: false` in `public/runtime-config.js` and open the workspace `index.html` or `public/index.html` with the API available on the same origin.
 
 ## Deployment notes
 
-- The GitHub Pages workflow requires the repository variable `API_BASE_URL` to be the HTTPS origin of a healthy API (`/api/health` must return HTTP 200). Configure `CORS_ORIGINS` on the API with the exact website origin.
-- Cross-site session cookies can be blocked by browser privacy settings when Pages and the API use unrelated domains. Prefer a custom website domain with a same-site API/reverse proxy; otherwise configure `SESSION_COOKIE_SAME_SITE=none`, HTTPS, and test the flow in target browsers.
-- Set `NODE_ENV=production` and use HTTPS so the session cookie is secure.
-- Set a unique `SESSION_SECRET` of at least 32 characters; production startup rejects shorter/missing secrets. Do not use `.env.example` values in production.
-- Set `MONGODB_URI` to a MongoDB deployment with persistent storage and restrict database/network access; production startup rejects a missing URI.
-- Uploaded product and portfolio images are stored under `public/uploads`; mount that directory on persistent storage in production.
-- Online checkout stays disabled until an administrator configures the real shipping fee and delivery method in **تنظیمات و ساعت کاری**; zero is available only when shipping is genuinely free.
-- Privacy, terms, and returns policy text is intentionally blank until the business enters its actual policy in the same settings page. Return requests remain disabled until then. The customer page distinguishes unconfigured information from an API outage.
-- The shop timezone uses an IANA timezone name (for example `Asia/Tehran`).
+- The GitHub Pages workflow publishes only the static files in `public/`; it does not require an API URL, backend service, or database.
+- The deployed site runs in browser demo mode using local storage. Account data, bookings, orders, and admin changes are local to each browser and are not shared or persisted on a server.
 
 ## Application structure
 
-- `public/`: semantic HTML, responsive CSS, and browser-native ES modules.
+- `public/`: semantic HTML, responsive CSS, browser-native ES modules, and the local demo API adapter (`public/js/demo-api.js`).
 - `server/`: Express API, Mongoose models, opening-hours logic, and initial database setup.
 - Public API: `GET /api/public`, `GET /api/status`, `GET /api/availability`, `POST /api/appointments`, `POST /api/reviews`.
 - Customer API: `GET /api/auth/me`, `GET /api/account/activity`, `POST /api/auth/register`, `POST /api/auth/login`, password change/recovery routes, and `POST /api/auth/logout`.

@@ -1,4 +1,4 @@
-import { assetUrl, escapeHtml, formatDate, formatPrice, initializeCsrf, request } from './api.js';
+import { assetUrl, escapeHtml, formatDate, formatPrice, initializeCsrf, isDemoMode, request } from './api.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -273,6 +273,10 @@ function editRecord(kind, id) {
 }
 
 function bindEvents() {
+  if (isDemoMode) {
+    $('#login-form button[type="submit"]').textContent = 'ورود به پنل آزمایشی';
+    $('#logout-button').textContent = 'خروج از پنل آزمایشی';
+  }
   $('#login-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;

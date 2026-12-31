@@ -1,4 +1,4 @@
-import { assetUrl, escapeHtml, formatDate, formatPrice, initializeCsrf, request } from './api.js';
+import { assetUrl, escapeHtml, formatDate, formatPrice, initializeCsrf, isDemoMode, request } from './api.js';
 import { formatPersianDate, getPersianDateParts, persianDateToIso, persianMonthStart } from './persian-calendar.js';
 import { readFavorites, toggleFavorite } from './favorites.js';
 
@@ -316,8 +316,11 @@ function renderCart() {
     ? 'روش و هزینه‌ی ارسال هنوز در تنظیمات فروشگاه ثبت نشده است؛ پرداخت تا تکمیل اطلاعات غیرفعال می‌ماند.'
     : cart.length && !configured
       ? 'برای پرداخت، موجودی و قیمت محصولات باید در پنل مدیریت تکمیل شود.'
-      : `${shopData?.shop?.shippingPolicy || ''} پرداخت پس از تأیید موجودی از طریق درگاه امن زرین‌پال انجام می‌شود.`;
+      : isDemoMode
+        ? 'این یک سفارش کاملاً آزمایشی است؛ هیچ پرداخت یا ارسال واقعی انجام نمی‌شود.'
+        : `${shopData?.shop?.shippingPolicy || ''} پرداخت پس از تأیید موجودی از طریق درگاه امن زرین‌پال انجام می‌شود.`;
   $('#cart-checkout-form').hidden = !cart.length || !configured;
+  $('button[type="submit"]', $('#cart-checkout-form')).textContent = isDemoMode ? 'ثبت سفارش آزمایشی' : 'پرداخت امن با زرین‌پال';
   if (customerAccount) {
     $('#checkout-name').value = customerAccount.name;
     $('#checkout-phone').value = customerAccount.phone;
@@ -1276,15 +1279,22 @@ async function initialize() {
     welcome?.remove();
     document.body.classList.remove('welcome-active');
   }
-  const paymentResult = new URLSearchParams(location.search).get('payment');
+  const params = new URLSearchParams(location.search);
+  const paymentResult = params.get('payment');
   if (paymentResult === 'success') {
     try { localStorage.removeItem(cartKey); }
     catch (error) { console.error('Unable to clear the cart after payment:', error); }
-    toast('پرداخت با موفقیت تأیید شد.');
+    toast(isDemoMode ? 'سفارش آزمایشی ثبت شد؛ پرداخت واقعی انجام نشده است.' : 'پرداخت با موفقیت تأیید شد.');
   }
-  if (paymentResult === 'failed') toast('پرداخت تأیید نشد؛ در صورت کسر وجه با پشتیبانی تماس بگیرید.');
-  if (paymentResult === 'pending') toast('تأیید پرداخت از درگاه در دسترس نبود؛ وضعیت سفارش را از پشتیبانی پیگیری کنید.');
+  if (paymentResult === 'failed') toast(isDemoMode ? 'پرداخت آزمایشی انجام نشد.' : 'پرداخت تأیید نشد؛ در صورت کسر وجه با پشتیبانی تماس بگیرید.');
+  if (paymentResult === 'pending') toast(isDemoMode ? 'وضعیت پرداخت در حالت آزمایشی ثبت نمی‌شود.' : 'تأیید پرداخت از درگاه در دسترس نبود؛ وضعیت سفارش را از پشتیبانی پیگیری کنید.');
   if (paymentResult) history.replaceState(null, '', `${location.pathname}${location.hash}`);
+  if (isDemoMode) {
+    $('#request-booking-code').textContent = 'نمایش کد آزمایشی';
+    $('#request-guest-booking-code').textContent = 'نمایش کد آزمایشی';
+    $('#request-password-reset-code').textContent = 'نمایش کد بازیابی آزمایشی';
+    $('.booking-phone-verification p').textContent = 'برای آزمایش، کد ثابت ۱۲۳۴۵۶ را وارد کنید؛ پیامک واقعی ارسال نمی‌شود.';
+  }
   if (showWelcome) {
     setTimeout(() => {
       welcome.classList.add('is-leaving');

@@ -1,4 +1,4 @@
-import { assetUrl, formatPrice, request } from './api.js';
+import { assetUrl, formatPrice, isDemoMode, request } from './api.js';
 import { readFavorites, toggleFavorite } from './favorites.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -31,7 +31,8 @@ function showProduct(product) {
     : Number(product.price) > 0 ? 'فعلاً ناموجود' : 'به‌زودی قابل سفارش';
   $('#product-stock').classList.toggle('is-unavailable', product.stock < 1);
   $('#product-note').textContent = product.price > 0 && product.stock > 0
-    ? 'این محصول برای سفارش آماده است؛ تعداد نهایی پس از تأیید موجودی ثبت می‌شود.'
+    ? isDemoMode ? 'این محصول فقط برای آزمایش فروشگاه است؛ در حالت دمو خرید و ارسال واقعی انجام نمی‌شود.'
+      : 'این محصول برای سفارش آماده است؛ تعداد نهایی پس از تأیید موجودی ثبت می‌شود.'
     : 'قیمت و موجودی این محصول هنوز برای فروش آنلاین تنظیم نشده است.';
 
   const image = $('#product-image');

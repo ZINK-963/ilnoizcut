@@ -27,37 +27,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate API configuration
-        env:
-          API_BASE_URL: ${{ vars.API_BASE_URL }}
-        run: |
-          node --input-type=module -e '
-            const value = process.env.API_BASE_URL;
-            if (!value) throw new Error("Set the API_BASE_URL repository variable before deploying.");
-            const url = new URL(value);
-            if (url.protocol !== "https:" || url.pathname !== "/" || url.search || url.hash) {
-              throw new Error("API_BASE_URL must be an HTTPS origin without a path.");
-            }
-          '
-          curl --fail --silent --show-error "$API_BASE_URL/api/health"
-
-      - name: Configure runtime API URL
-        env:
-          API_BASE_URL: ${{ vars.API_BASE_URL }}
-        run: |
-          node --input-type=module -e '
-            import { writeFileSync } from "node:fs";
-            writeFileSync("public/runtime-config.js", `window.ILNOIZ_CONFIG = Object.freeze(${JSON.stringify({ apiBaseUrl: process.env.API_BASE_URL })});\n`);
-          '
-
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload Frontend
+      - name: Upload static frontend
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./public
 
-      - name: Deploy
+      - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

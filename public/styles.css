@@ -16,6 +16,12 @@
 html { scroll-behavior: smooth; scroll-padding-top: 92px; }
 body { margin: 0; background: var(--black); color: var(--ivory); font-family: var(--font); font-size: 14px; font-weight: 400; line-height: 1.8; overflow-x: hidden; }
 body.modal-open { overflow: hidden; }
+.demo-mode-banner { position: relative; z-index: 60; display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 42px; padding: 7px 18px; color: #f6f0e3; background: #302713; border-bottom: 1px solid #a17c30; font-size: 10px; text-align: center; }
+.demo-mode-banner > span { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 5px 12px; align-items: center; }
+.demo-mode-banner strong { color: #f5d785; }
+.demo-mode-banner small { color: #dfd4ba; font-size: 9px; }
+.demo-mode-banner button { flex: 0 0 auto; padding: 3px 8px; border: 1px solid #c1a45e; border-radius: 2px; color: #f5d785; background: transparent; font-size: 9px; cursor: pointer; }
+.demo-mode-banner button:hover { color: #17130b; background: #f5d785; }
 button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { color: inherit; }
