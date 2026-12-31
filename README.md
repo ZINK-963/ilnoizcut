@@ -6,7 +6,7 @@ Vanilla JavaScript, responsive Persian RTL barber shop website with a Node.js/Ex
 
 ### Front-end demo (no server or database)
 
-Open `public/index.html` with VS Code Live Server, or use the GitHub Pages site. With the default `demoMode: true` in `public/runtime-config.js`, the site runs entirely in the browser: products, accounts, booking, reviews, checkout, order returns, policies, and the admin console use clearly labeled sample data saved to that browser's local storage. No API, MongoDB, SMS, or payment gateway is contacted. The test OTP is `123456`; the demo admin login is `demo@ilnoiz.local` / `ilnoiz-demo`. The demo banner's reset button clears the local demo data, cart, and favorites.
+Open `public/index.html` with VS Code Live Server, or use the GitHub Pages site. With the default `demoMode: true` in `public/runtime-config.js`, the site runs entirely in the browser: products, accounts, booking, reviews, checkout, order returns, policies, and the admin console use sample data saved to that browser's local storage. No API, MongoDB, SMS, or payment gateway is contacted. The test OTP is `123456`; the demo admin login is `demo@ilnoiz.local` / `ilnoiz-demo`.
 
 To use the backend on the same origin, set `demoMode: false` in `public/runtime-config.js`. To use an API on another origin, configure its HTTPS origin as `apiBaseUrl`; a configured API URL always disables demo mode.
 
