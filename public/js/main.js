@@ -630,12 +630,12 @@ function bindEvents() {
   let scrollFrame = 0;
   const updateScrollState = () => {
     const scrollable = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    const percentage = Math.min(100, Math.max(0, Math.round((window.scrollY / scrollable) * 100)));
+    const percentage = Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100));
     header.classList.toggle('is-scrolled', window.scrollY > 24);
-    progress?.setAttribute('aria-valuenow', String(percentage));
-    headerProgress?.setAttribute('aria-valuenow', String(percentage));
-    if (progressFill) progressFill.style.width = `${percentage}%`;
-    if (headerProgressFill) headerProgressFill.style.width = `${percentage}%`;
+    progress?.setAttribute('aria-valuenow', String(Math.round(percentage)));
+    headerProgress?.setAttribute('aria-valuenow', String(Math.round(percentage)));
+    if (progressFill) progressFill.style.width = `${percentage.toFixed(2)}%`;
+    if (headerProgressFill) headerProgressFill.style.width = `${percentage.toFixed(2)}%`;
 
     const sections = $$('main section[id], footer[id]').filter((section) => mainNavigationIds.has(section.id));
     const activeLine = header.getBoundingClientRect().bottom + 32;

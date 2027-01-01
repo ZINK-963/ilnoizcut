@@ -2169,6 +2169,31 @@ body.welcome-active { overflow: hidden; }
   writing-mode: vertical-rl;
   text-orientation: mixed;
 }
+@media (max-width: 820px) {
+  .dock-link, .dock-booking { z-index: 1; }
+  .dock-link { color: #111; }
+  .dock-link.is-active, .dock-link:hover {
+    border: 1px solid rgba(255,255,255,.78);
+    background: rgba(255,255,255,.5);
+    box-shadow: 0 4px 12px rgba(0,0,0,.12), inset 0 1px rgba(255,255,255,.78);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+  }
+  .dock-progress {
+    inset: 1px;
+    z-index: 0;
+    height: auto;
+    border-radius: inherit;
+    background: transparent;
+    box-shadow: none;
+  }
+  .dock-progress-fill {
+    background: linear-gradient(90deg, rgba(0,0,0,.42), rgba(0,0,0,.36));
+    box-shadow: none;
+    transition: width .04s linear;
+  }
+  .dock-progress-fill::after { display: none; }
+}
 .hero-edge-label--top-left { top: 17%; left: clamp(14px,3vw,40px); }
 .hero-edge-label--top-right { top: 19%; right: clamp(14px,3vw,40px); }
 .hero-edge-label--bottom-left { bottom: 22%; left: clamp(14px,3vw,40px); }
