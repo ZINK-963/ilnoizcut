@@ -10,7 +10,10 @@ const demoHours = Object.fromEntries(workDays.map((day) => [day, [
 const serviceSeed = [
   ['100000000000000000000001', 'اصلاح سر', 'کوتاهی دقیق متناسب با فرم چهره و سلیقه‌ی شما.', 45, 500000],
   ['100000000000000000000002', 'اصلاح و فرم‌دهی ریش', 'مرتب‌سازی و فرم‌دهی ریش با پرداخت تمیز.', 30, 300000],
-  ['100000000000000000000003', 'استایل و حالت‌دهی مو', 'شست‌وشو و حالت‌دهی برای استایل روزانه یا مهمانی.', 45, 400000]
+  ['100000000000000000000003', 'استایل و حالت‌دهی مو', 'شست‌وشو و حالت‌دهی برای استایل روزانه یا مهمانی.', 45, 400000],
+  ['100000000000000000000004', 'پاکسازی صورت', 'پاکسازی تخصصی و رسیدگی برای پوستی شاداب‌تر.', 60, 1000000],
+  ['100000000000000000000005', 'خدمات کامل داماد', 'پکیج کامل آراستگی برای روز ویژه‌ی شما.', 180, 2000000],
+  ['100000000000000000000006', 'مرتب سازی مو', 'مرتب‌سازی مو و پرداخت نهایی برای ظاهری آراسته.', 30, 350000]
 ];
 
 const productSeed = [
@@ -41,9 +44,9 @@ const productSeed = [
 ];
 
 const portfolioSeed = [
-  { _id: '300000000000000000000001', title: 'فید کلاسیک · نمونه', category: 'hair', image: './images/demo-gallery.svg', active: true },
-  { _id: '300000000000000000000002', title: 'فرم‌دهی ریش · نمونه', category: 'beard', image: './images/demo-gallery.svg', active: true },
-  { _id: '300000000000000000000003', title: 'استایل روزانه · نمونه', category: 'style', image: './images/demo-gallery.svg', active: true }
+  { _id: '300000000000000000000001', title: 'فید کلاسیک · نمونه', category: 'hair', image: './images/portfolio-cut.jpg', active: true },
+  { _id: '300000000000000000000002', title: 'فرم‌دهی ریش · نمونه', category: 'beard', image: './images/portfolio-beard.jpg', active: true },
+  { _id: '300000000000000000000003', title: 'استایل روزانه · نمونه', category: 'style', image: './images/portfolio-style.jpg', active: true }
 ];
 
 function nextWorkDay(now) {
@@ -89,6 +92,7 @@ function initialState(now) {
   };
   return {
     version: 1,
+    catalogVersion: 2,
     counter: 100,
     shop: {
       name: 'ILNOIZ /CUT — حالت آزمایشی',
@@ -265,6 +269,23 @@ function canTransitionReturn(from, to) {
   }[from]?.includes(to) || false;
 }
 
+function migrateDemoCatalog(state) {
+  for (const [id, name, description, duration, price] of serviceSeed.slice(3)) {
+    if (state.services.some((service) => service.name === name)) continue;
+    state.services.push({
+      _id: id, name, description, duration, price, active: true,
+      order: state.services.length, isDemo: true
+    });
+  }
+
+  for (const item of state.portfolio) {
+    const seededItem = portfolioSeed.find((seed) => seed._id === item._id);
+    if (item.image === './images/demo-gallery.svg' && seededItem) item.image = seededItem.image;
+  }
+
+  state.catalogVersion = 2;
+}
+
 function createDemoApi({ storage = globalThis.localStorage, now = () => new Date() } = {}) {
   if (!storage) throw new Error('ذخیره‌سازی مرورگر در دسترس نیست.');
 
@@ -278,6 +299,10 @@ function createDemoApi({ storage = globalThis.localStorage, now = () => new Date
     try {
       const state = JSON.parse(saved);
       if (state.version !== 1) throw new Error('نسخه‌ی اطلاعات آزمایشی سازگار نیست.');
+      if (state.catalogVersion !== 2) {
+        migrateDemoCatalog(state);
+        storage.setItem(stateKey, JSON.stringify(state));
+      }
       return state;
     } catch (error) {
       throw new Error(`اطلاعات آزمایشی مرورگر خوانده نشد: ${error.message}`);

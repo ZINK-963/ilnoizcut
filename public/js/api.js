@@ -9,6 +9,7 @@ export const isDemoMode = !apiBaseUrl && runtimeConfig.demoMode !== false;
 export function assetUrl(value) {
   if (isDemoMode && (
     /^\.\/images\/demo-[a-z-]+\.svg$/i.test(value || '')
+    || /^\.\/images\/portfolio-[a-z-]+\.jpg$/i.test(value || '')
     || /^data:image\/(?:jpeg|png|webp);base64,[a-z\d+/]+=*$/i.test(value || '')
   )) return value;
   return resolveAssetUrl(value, apiBaseUrl);

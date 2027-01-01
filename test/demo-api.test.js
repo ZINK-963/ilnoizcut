@@ -31,9 +31,36 @@ test('demo mode loads local catalog and returns available time slots', async () 
   const { products, services, status } = await send(api, '/api/public');
   assert.equal(products.length, 4);
   assert.match(products[0].image, /^\.\/images\/demo-/);
-  assert.equal(services.length, 3);
+  assert.equal(services.length, 6);
+  assert.deepEqual(
+    services.slice(3).map(({ name, price }) => [name, price]),
+    [['پاکسازی صورت', 1000000], ['خدمات کامل داماد', 2000000], ['مرتب سازی مو', 350000]]
+  );
+  assert.deepEqual(
+    (await send(api, '/api/public')).portfolio.map(({ image }) => image),
+    ['./images/portfolio-cut.jpg', './images/portfolio-beard.jpg', './images/portfolio-style.jpg']
+  );
   assert.ok(status.timezone);
   assert.ok((await futureSlots(api, [services[0]._id])).length);
+});
+
+test('demo catalog upgrades saved browser data without replacing custom content', async () => {
+  const storage = new MemoryStorage();
+  const api = createDemoApi({ storage, now: () => new Date(testNow) });
+  await send(api, '/api/public');
+
+  const saved = JSON.parse(storage.getItem('ilnoiz-demo-state-v1'));
+  saved.catalogVersion = 1;
+  saved.services = saved.services.slice(0, 3);
+  saved.portfolio[0].image = './images/demo-gallery.svg';
+  saved.portfolio[1].image = 'data:image/jpeg;base64,custom-image';
+  storage.setItem('ilnoiz-demo-state-v1', JSON.stringify(saved));
+
+  const upgraded = await send(createDemoApi({ storage, now: () => new Date(testNow) }), '/api/public');
+  assert.equal(upgraded.services.length, 6);
+  assert.equal(upgraded.portfolio[0].image, './images/portfolio-cut.jpg');
+  assert.equal(upgraded.portfolio[1].image, 'data:image/jpeg;base64,custom-image');
+  assert.equal(JSON.parse(storage.getItem('ilnoiz-demo-state-v1')).users.length, saved.users.length);
 });
 
 test('demo accounts can book, view, and cancel appointments without a server', async () => {

@@ -142,7 +142,7 @@ function renderProducts(products, reset = true) {
       <a class="product-card-main" href="./product.html?id=${encodeURIComponent(product._id)}" aria-label="جزئیات ${escapeHtml(product.name)}">
         <div class="product-visual">${assetUrl(product.image) ? `<img src="${escapeHtml(assetUrl(product.image))}" alt="${escapeHtml(product.name)}" loading="lazy">` : ''}
           <span class="product-stock ${product.stock > 0 ? '' : 'is-unavailable'}">${product.stock > 0 ? 'موجود' : product.price > 0 ? 'ناموجود' : 'به‌زودی'}</span>
-          <span class="product-edition">${escapeHtml(productCategories[product.category] || productCategories.other)} <i>SELECTED</i></span>
+          <span class="product-edition">ILNOIZ /CUT <i>STUDIO EDIT</i></span>
           <span class="product-visual-link" aria-hidden="true">↗</span>
         </div>
         <div class="product-info">
@@ -151,10 +151,12 @@ function renderProducts(products, reset = true) {
           <p>${escapeHtml(product.description)}</p>
         </div>
       </a>
-      <button class="product-favorite" type="button" data-favorite-product="${escapeHtml(product._id)}" aria-pressed="${favorites.has(product._id)}" aria-label="${favorites.has(product._id) ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}">${favorites.has(product._id) ? '♥' : '♡'}</button>
+      <button class="product-favorite" type="button" data-favorite-product="${escapeHtml(product._id)}" aria-pressed="${favorites.has(product._id)}" aria-label="${favorites.has(product._id) ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 4.1-5.1 8-8.1 10.3a1.1 1.1 0 0 1-1.4 0C8.3 16.7 3.2 12.8 3.2 8.7a4.5 4.5 0 0 1 8.8-1.2 4.5 4.5 0 0 1 8.8 1.2Z"/></svg>
+      </button>
       <div class="product-bottom"><strong class="product-price">${moneyOrQuote(product.price)}</strong>
-        <button class="product-add" type="button" data-add-product="${escapeHtml(product._id)}" aria-label="افزودن ${escapeHtml(product.name)} به سبد" ${product.stock < 1 || product.price < 1 ? 'disabled' : ''}>
-          <span>افزودن</span><b aria-hidden="true">+</b>
+        <button class="product-add" type="button" data-add-product="${escapeHtml(product._id)}" aria-label="${product.stock > 0 && product.price > 0 ? `افزودن ${escapeHtml(product.name)} به سبد` : `محصول ${escapeHtml(product.name)} در حال حاضر موجود نیست`}" ${product.stock < 1 || product.price < 1 ? 'disabled' : ''}>
+          <span>${product.stock > 0 ? 'افزودن' : 'ناموجود'}</span><b aria-hidden="true">${product.stock > 0 ? '+' : '−'}</b>
         </button>
       </div>
     </article>`).join('') : '<div class="empty-state">محصولی برای نمایش وجود ندارد.</div>';

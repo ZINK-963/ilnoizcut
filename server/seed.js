@@ -5,11 +5,11 @@ export const serviceSeed = [
   ['اصلاح سر', 'اصلاح دقیق متناسب با فرم چهره و سلیقه شما.', 45, 500000],
   ['اصلاح ریش', 'فرم‌دهی ظریف و مرتب‌سازی با تیغ و حوله گرم.', 30, 300000],
   ['کوتاهی صفر سر', 'کوتاهی یکدست و دقیق با ماشین اصلاح.', 30, 200000],
-  ['پاکسازی صورت', 'پاکسازی و رسیدگی تخصصی برای پوستی شاداب‌تر.', 60, 800000],
+  ['پاکسازی صورت', 'پاکسازی و رسیدگی تخصصی برای پوستی شاداب‌تر.', 60, 1000000],
   ['کراتین مو', 'احیا و صافی مو با کراتین حرفه‌ای.', 120, 2000000],
   ['فر مو', 'حالت‌دهی و فر مو متناسب با استایل شما.', 120, 2200000],
-  ['خدمات کامل داماد', 'پکیج کامل آراستگی برای روز ویژه شما.', 180, 3000000],
-  ['مرتب سازی مو', 'مرتب‌سازی و پرداخت نهایی مو.', 30, 400000],
+  ['خدمات کامل داماد', 'پکیج کامل آراستگی برای روز ویژه شما.', 180, 2000000],
+  ['مرتب سازی مو', 'مرتب‌سازی و پرداخت نهایی مو.', 30, 350000],
   ['فید پایین (Low Fade)', 'فید تمیز و ظریف با محوشدن تدریجی از پایین سر.', 45, 0],
   ['فید میانی (Mid Fade)', 'فید متعادل و ترند با اتصال نرم به حجم بالای مو.', 50, 0],
   ['اسکین فید (Skin Fade)', 'فید پوست با جزئیات دقیق و پرداخت تمیز.', 60, 0],
@@ -27,7 +27,7 @@ const legacyServiceNames = [
 ];
 
 const retiredServiceNames = ['اصلاح صورت', 'رنگ و مش', 'ماساژ سر و صورت'];
-const serviceCatalogMigrationKey = 'service-catalog-v3';
+const serviceCatalogMigrationKey = 'service-catalog-v4';
 const starterPortfolioPhotos = [
   'photo-1621605815971-fbc98d665033',
   'photo-1503951914875-452162b0f3f1',
@@ -59,6 +59,15 @@ async function initializeServiceCatalog() {
     for (const name of retiredServiceNames) existingNames.delete(name);
   }
 
+  const priceMigrations = [
+    ['پاکسازی صورت', 800000, 1000000],
+    ['خدمات کامل داماد', 3000000, 2000000],
+    ['مرتب سازی مو', 400000, 350000]
+  ];
+  for (const [name, previousPrice, price] of priceMigrations) {
+    await Service.updateMany({ name, price: previousPrice }, { $set: { price } });
+  }
+
   const missingServices = serviceSeed.filter(([name]) => !existingNames.has(name));
   if (missingServices.length) {
     await Service.insertMany(missingServices.map(([name, description, duration, price], order) => ({
@@ -68,7 +77,7 @@ async function initializeServiceCatalog() {
   }
 
   await Setting.updateOne({ key: serviceCatalogMigrationKey }, {
-    $setOnInsert: { value: { version: 3 } }
+    $setOnInsert: { value: { version: 4 } }
   }, { upsert: true });
 }
 
